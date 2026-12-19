@@ -28,6 +28,11 @@ class AppearanceStore(context: Context, private val onChanged: () -> Unit = {}) 
             .getOrDefault(ColorTheme.INDIGO),
     )
 
+    private val _visualStyle = MutableStateFlow(
+        runCatching { VisualStyle.valueOf(prefs.getString(KEY_VISUAL_STYLE, null) ?: "") }
+            .getOrDefault(VisualStyle.CLASSIC),
+    )
+
     /** 深浅色模式。以流的形式暴露，设置页改动后整个界面立即重绘，不重建 Activity。 */
     val themeMode: StateFlow<ThemeMode> get() = _themeMode
 
@@ -35,6 +40,9 @@ class AppearanceStore(context: Context, private val onChanged: () -> Unit = {}) 
     val colorThemeFlow: StateFlow<ColorTheme> get() = _colorTheme
 
     val colorTheme: ColorTheme get() = _colorTheme.value
+
+    /** 界面风格（经典 / 液态玻璃）；默认经典，升级上来的用户看到的还是原来的样子。 */
+    val visualStyle: StateFlow<VisualStyle> get() = _visualStyle
 
     fun setThemeMode(mode: ThemeMode) {
         prefs.edit().putString(KEY_THEME, mode.name).apply()
@@ -45,6 +53,13 @@ class AppearanceStore(context: Context, private val onChanged: () -> Unit = {}) 
     fun setColorTheme(theme: ColorTheme) {
         prefs.edit().putString(KEY_COLOR_THEME, theme.name).apply()
         _colorTheme.value = theme
+        onChanged()
+    }
+
+    /** 桌面小组件也有玻璃与经典两种样子，切换后一并重绘。 */
+    fun setVisualStyle(style: VisualStyle) {
+        prefs.edit().putString(KEY_VISUAL_STYLE, style.name).apply()
+        _visualStyle.value = style
         onChanged()
     }
 
@@ -67,5 +82,6 @@ class AppearanceStore(context: Context, private val onChanged: () -> Unit = {}) 
         const val PREFS = "onebnu_appearance"
         const val KEY_THEME = "theme_mode"
         const val KEY_COLOR_THEME = "color_theme"
+        const val KEY_VISUAL_STYLE = "visual_style"
     }
 }

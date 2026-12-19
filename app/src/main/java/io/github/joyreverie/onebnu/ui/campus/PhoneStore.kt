@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -15,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.joyreverie.onebnu.ui.components.BnuAlertDialog
 
 /** 用户自己添加的号码，如学院教务办、导师办公室。 */
 data class PhoneEntry(val name: String, val number: String)
@@ -45,7 +45,7 @@ internal fun AddPhoneDialog(onDismiss: () -> Unit, onConfirm: (String, String) -
     var number by remember { mutableStateOf("") }
     val valid = name.isNotBlank() && number.isNotBlank()
 
-    AlertDialog(
+    BnuAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("添加号码") },
         text = {

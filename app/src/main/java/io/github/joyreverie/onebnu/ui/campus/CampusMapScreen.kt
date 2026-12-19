@@ -32,10 +32,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +55,13 @@ import io.github.joyreverie.onebnu.data.repo.AcademicRepository.Outcome
 import io.github.joyreverie.onebnu.ui.components.ErrorBox
 import io.github.joyreverie.onebnu.ui.components.ListSkeleton
 import io.github.joyreverie.onebnu.ui.components.ZoomableImageDialog
+import io.github.joyreverie.onebnu.ui.glass.BnuScaffold
+import io.github.joyreverie.onebnu.ui.glass.LocalChrome
+import io.github.joyreverie.onebnu.ui.glass.PinnedHeader
+import io.github.joyreverie.onebnu.ui.glass.glassRim
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.graphics.Color
+import io.github.joyreverie.onebnu.ui.glass.LocalGlass
 
 /**
  * 校园平面图 / 楼宇索引。
@@ -109,55 +114,64 @@ fun CampusMapScreen(onBack: () -> Unit) {
         else buildings.filter { it.name.contains(query.trim(), ignoreCase = true) }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("校园平面图") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
-                },
-            )
-        },
+    BnuScaffold(
+        title = { Text("校园平面图") },
+        onBack = onBack,
+        underTop = true,
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text("搜索楼宇，如「教七」「京师大厦」") },
-                leadingIcon = { Icon(Icons.Filled.Search, null) },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-
-            // 平面图是本地资源，不依赖网络，始终放在列表顶部；楼宇索引加载失败只影响它自己
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            PinnedHeader(
+                visible = true,
+                header = {
+                    val glass = LocalGlass.current != null
+                    val line = if (glass) Color.Transparent else Color.Unspecified
+                    val fill = if (glass) MaterialTheme.colorScheme.surface else Color.Unspecified
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = { Text("搜索楼宇，如「教七」「京师大厦」") },
+                        leadingIcon = { Icon(Icons.Filled.Search, null) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(if (glass) 16.dp else 12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = fill,
+                            unfocusedContainerColor = fill,
+                            focusedBorderColor = line,
+                            unfocusedBorderColor = line,
+                        ),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).glassRim(16.dp),
+                    )
+                },
             ) {
-                item { MapThumbnail(onOpen = { showMap = true }) }
+                // 平面图是本地资源，不依赖网络，始终放在列表顶部；楼宇索引加载失败只影响它自己
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp + LocalChrome.current.bottom),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item { MapThumbnail(onOpen = { showMap = true }) }
 
-                when {
-                    loading -> item { ListSkeleton(rows = 4, Modifier.padding(top = 4.dp)) }
-                    error != null && buildings.isEmpty() -> item {
-                        Box(Modifier.fillMaxWidth().height(260.dp)) {
-                            ErrorBox(error!!) { attempt++ }
+                    when {
+                        loading -> item { ListSkeleton(rows = 4, Modifier.padding(top = 4.dp)) }
+                        error != null && buildings.isEmpty() -> item {
+                            Box(Modifier.fillMaxWidth().height(260.dp)) {
+                                ErrorBox(error!!) { attempt++ }
+                            }
                         }
-                    }
-                    else -> {
-                        items(filtered, key = { it.code }) { b ->
-                            BuildingCard(b.name) { openInMaps(context, "北京师范大学${b.name}") }
-                        }
-                        if (filtered.isEmpty() && query.isNotBlank()) {
-                            item {
-                                Text(
-                                    "没有匹配「$query」的楼宇",
-                                    Modifier.fillMaxWidth().padding(32.dp),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                )
+                        else -> {
+                            items(filtered, key = { it.code }) { b ->
+                                BuildingCard(b.name) { openInMaps(context, "北京师范大学${b.name}") }
+                            }
+                            if (filtered.isEmpty() && query.isNotBlank()) {
+                                item {
+                                    Text(
+                                        "没有匹配「$query」的楼宇",
+                                        Modifier.fillMaxWidth().padding(32.dp),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
                             }
                         }
                     }
@@ -171,7 +185,7 @@ fun CampusMapScreen(onBack: () -> Unit) {
 @Composable
 private fun MapThumbnail(onOpen: () -> Unit) {
     Surface(
-        Modifier.fillMaxWidth().clickable(onClick = onOpen),
+        Modifier.fillMaxWidth().glassRim(14.dp).clickable(onClick = onOpen),
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
     ) {
@@ -207,7 +221,7 @@ private fun MapThumbnail(onOpen: () -> Unit) {
 @Composable
 private fun BuildingCard(name: String, onClick: () -> Unit) {
     Card(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().glassRim(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = RoundedCornerShape(12.dp),

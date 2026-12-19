@@ -4,9 +4,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.getValue
@@ -32,6 +29,7 @@ class CreditsPreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        applyPreviewLook(intent)
         fun c(code: String, name: String, credits: Double, study: String = "初修") =
             Course(code, name, credits, null, "01", emptyList(), emptyList(), studyType = study)
         val autumn = Term("2026", "0", "2026-2027学年秋季学期")
@@ -59,7 +57,7 @@ class CreditsPreviewActivity : ComponentActivity() {
             OneBnuTheme {
                 ProvideScreenInfo(calculateWindowSizeClass(this)) {
                     var manual by remember { mutableStateOf(mapOf("AIS21158302" to CourseCategory.EXPANSION)) }
-                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    PreviewSurface {
                         CreditsContent(
                             s = CreditsUiState(
                                 loading = false,

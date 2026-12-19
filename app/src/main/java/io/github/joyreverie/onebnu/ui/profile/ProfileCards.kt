@@ -35,18 +35,11 @@ import androidx.compose.material.icons.outlined.NotificationsPaused
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.ScreenLockPortrait
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -72,11 +65,18 @@ import io.github.joyreverie.onebnu.core.di.ServiceLocator
 import io.github.joyreverie.onebnu.core.notify.AlarmService
 import io.github.joyreverie.onebnu.core.notify.ClassReminder
 import io.github.joyreverie.onebnu.core.store.ReminderStyle
+import io.github.joyreverie.onebnu.ui.components.BnuAlertDialog
 import io.github.joyreverie.onebnu.ui.components.SectionCard
+import io.github.joyreverie.onebnu.ui.components.switchRowClip
 import io.github.joyreverie.onebnu.widget.MiuiAutoStart
 import io.github.joyreverie.onebnu.widget.MiuiShortcutPermission
 import io.github.joyreverie.onebnu.widget.TodayWidgetProvider
 import io.github.joyreverie.onebnu.widget.WidgetSize
+import io.github.joyreverie.onebnu.ui.components.BnuButton
+import io.github.joyreverie.onebnu.ui.components.BnuFilterChip
+import io.github.joyreverie.onebnu.ui.components.BnuSwitch
+import io.github.joyreverie.onebnu.ui.components.BnuSegmentedButtons
+import io.github.joyreverie.onebnu.ui.components.SegmentOption
 
 /** 「我的」页：把今日课表小组件放到桌面，可选尺寸。 */
 @Composable
@@ -113,7 +113,7 @@ fun WidgetPinCard() {
             }
             Spacer(Modifier.height(8.dp))
         }
-        Button(
+        BnuButton(
             onClick = { choosing = true },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
@@ -139,7 +139,7 @@ fun WidgetPinCard() {
     }
 
     if (choosing) {
-        AlertDialog(
+        BnuAlertDialog(
             onDismissRequest = { choosing = false },
             title = { Text("选择尺寸") },
             text = {
@@ -191,7 +191,7 @@ fun WidgetPinCard() {
 @Composable
 private fun ManualPinDialog(size: WidgetSize, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    AlertDialog(
+    BnuAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("手动添加到桌面") },
         text = {
@@ -412,22 +412,17 @@ fun ReminderCard() {
                 }) { Text("试一下") }
             }
         }
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            ReminderStyle.entries.forEachIndexed { i, s ->
-                SegmentedButton(
-                    selected = style == s,
-                    onClick = {
-                        style = s
-                        settings.reminderStyle = s
-                        // 闹钟与通知登记方式不同，改完要重排下一次；闹钟方式还要看精确闹钟、全屏通知两项权限
-                        ClassReminder.reschedule(context)
-                        refresh()
-                    },
-                    shape = SegmentedButtonDefaults.itemShape(index = i, count = ReminderStyle.entries.size),
-                    label = { Text(s.label) },
-                )
-            }
-        }
+        BnuSegmentedButtons(
+            options = ReminderStyle.entries.map { SegmentOption(it.label) },
+            selectedIndex = ReminderStyle.entries.indexOf(style),
+            onSelect = { i ->
+                style = ReminderStyle.entries[i]
+                settings.reminderStyle = style
+                // 闹钟与通知登记方式不同，改完要重排下一次；闹钟方式还要看精确闹钟、全屏通知两项权限
+                ClassReminder.reschedule(context)
+                refresh()
+            },
+        )
 
         if (enabled) {
             val alarm = style == ReminderStyle.ALARM
@@ -589,7 +584,7 @@ private fun ReminderToggleRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .switchRowClip()
             .clickable { onCheckedChange(!checked) }
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -600,7 +595,7 @@ private fun ReminderToggleRow(
         )
         Spacer(Modifier.width(12.dp))
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        BnuSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -609,7 +604,7 @@ private fun ReminderToggleRow(
 private fun LeadMinutesDialog(current: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
     var text by remember { mutableStateOf(current.toString()) }
     val value = text.trim().toIntOrNull()?.takeIf { it in 1..120 }
-    AlertDialog(
+    BnuAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("提前多少分钟提醒") },
         text = {
@@ -619,7 +614,7 @@ private fun LeadMinutesDialog(current: Int, onDismiss: () -> Unit, onConfirm: (I
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     listOf(5, 10, 15, 20, 30, 45, 60).forEach { m ->
-                        FilterChip(selected = value == m, onClick = { text = m.toString() }, label = { Text("$m") })
+                        BnuFilterChip(selected = value == m, onClick = { text = m.toString() }, label = { Text("$m") })
                     }
                 }
                 Spacer(Modifier.height(12.dp))

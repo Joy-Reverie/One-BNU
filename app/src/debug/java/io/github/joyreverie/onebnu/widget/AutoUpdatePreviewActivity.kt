@@ -4,9 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
@@ -19,6 +17,7 @@ import io.github.joyreverie.onebnu.core.update.UpdateChecker
 import io.github.joyreverie.onebnu.ui.theme.OneBnuTheme
 import io.github.joyreverie.onebnu.ui.theme.ProvideScreenInfo
 import io.github.joyreverie.onebnu.ui.update.AutoUpdatePrompt
+import androidx.compose.foundation.layout.fillMaxSize
 
 /**
  * 演练启动时的自动检查：默认先清掉节流与忽略记录（`--ez reset false` 可保留，用来验证「以后再说」生效），
@@ -29,12 +28,13 @@ class AutoUpdatePreviewActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyPreviewLook(intent)
         val version = intent.getStringExtra("version") ?: BuildConfig.VERSION_NAME
         if (intent.getBooleanExtra("reset", true)) AutoUpdate.resetForTesting(this)
         setContent {
             OneBnuTheme {
                 ProvideScreenInfo(calculateWindowSizeClass(this)) {
-                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    PreviewSurface {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text("自动检查更新演练 · 当前版本 $version", style = MaterialTheme.typography.bodyMedium)
                         }

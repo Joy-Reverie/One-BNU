@@ -12,6 +12,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import io.github.joyreverie.onebnu.ui.components.BnuAlertDialog
+import io.github.joyreverie.onebnu.ui.components.BnuBottomSheet
+import io.github.joyreverie.onebnu.ui.components.BnuDatePickerDialog
 import io.github.joyreverie.onebnu.ui.theme.LocalAccents
 import io.github.joyreverie.onebnu.ui.theme.Shape
 import androidx.compose.foundation.background
@@ -38,14 +41,9 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,6 +68,8 @@ import io.github.joyreverie.onebnu.ui.components.TimePickerDialog
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.delay
+import io.github.joyreverie.onebnu.ui.components.BnuFilterChip
+import io.github.joyreverie.onebnu.ui.theme.faintLine
 
 private const val DAY_MILLIS = 86_400_000L
 
@@ -89,6 +89,10 @@ fun EventEditorSheet(
     onSave: (PersonalEvent) -> Unit,
     onDelete: ((PersonalEvent) -> Unit)? = null,
 ) {
+    if (initial?.isExam == true) {
+        ExamEventSheet(initial, onDismiss)
+        return
+    }
     var title by remember { mutableStateOf(initial?.title ?: "") }
     var date by remember { mutableStateOf(initial?.date ?: defaultDate) }
     var start by remember { mutableStateOf(initial?.start ?: LocalTime.of(8, 0)) }
@@ -117,7 +121,7 @@ fun EventEditorSheet(
     val preview = PersonalEvent("", "", date, start, end, repeatDays = repeatDays, repeatUntil = repeatUntil)
 
     val accents = LocalAccents.current
-    ModalBottomSheet(
+    BnuBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         // 底色比分组卡片深一档，白色的分组才浮得起来
@@ -313,7 +317,7 @@ private fun RepeatDialog(
     var pickingEnd by remember { mutableStateOf(false) }
     val weekly = setOf(date.dayOfWeek.value)
 
-    AlertDialog(
+    BnuAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("重复") },
         text = {
@@ -326,7 +330,7 @@ private fun RepeatDialog(
                         "工作日" to PersonalEvent.WEEKDAYS,
                         "周末" to PersonalEvent.WEEKEND,
                     ).forEach { (label, set) ->
-                        FilterChip(selected = selected == set, onClick = { selected = set }, label = { Text(label) })
+                        BnuFilterChip(selected = selected == set, onClick = { selected = set }, label = { Text(label) })
                     }
                 }
                 Spacer(Modifier.height(14.dp))
@@ -393,7 +397,8 @@ private fun RepeatDialog(
 @Composable
 private fun DatePickerDialogFor(initial: LocalDate, onDismiss: () -> Unit, onPick: (LocalDate) -> Unit) {
     val state = rememberDatePickerState(initialSelectedDateMillis = initial.toEpochDay() * DAY_MILLIS)
-    DatePickerDialog(
+    BnuDatePickerDialog(
+        state = state,
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(
@@ -404,7 +409,7 @@ private fun DatePickerDialogFor(initial: LocalDate, onDismiss: () -> Unit, onPic
             ) { Text("确定") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
-    ) { DatePicker(state = state) }
+    )
 }
 
 /** 一组设置项的白色圆角底板，和应用里的卡片同一套描边。 */
@@ -421,7 +426,7 @@ private fun Group(content: @Composable ColumnScope.() -> Unit) {
 /** 组内分隔线，从图标右侧起画，和 iOS 式分组列表一样不切断图标列。 */
 @Composable
 private fun GroupDivider() {
-    HorizontalDivider(Modifier.padding(start = 58.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+    HorizontalDivider(Modifier.padding(start = 58.dp), color = MaterialTheme.colorScheme.faintLine(0.6f))
 }
 
 /**
@@ -465,14 +470,14 @@ private fun GroupRow(
 
 /** 行右侧的取值 + 小箭头，表示点开可改。 */
 @Composable
-private fun RowValue(text: String) {
+private fun RowValue(text: String, chevron: Boolean = true) {
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
+        maxLines = if (chevron) 1 else 2,
     )
-    Icon(
+    if (chevron) Icon(
         Icons.AutoMirrored.Filled.KeyboardArrowRight,
         null,
         Modifier.size(20.dp),
@@ -523,4 +528,40 @@ private fun RowScope.InlineField(
             }
         },
     )
+}
+
+/** 点开由考试安排生成的日程：只看不改，改期由教务那边的安排说了算。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExamEventSheet(event: PersonalEvent, onDismiss: () -> Unit) {
+    BnuBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
+            Text(
+                event.title,
+                Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                style = MaterialTheme.typography.headlineSmall,
+                textAlign = TextAlign.Center,
+            )
+            Group {
+                GroupRow(Icons.Outlined.CalendarMonth, 2, "日期") {
+                    RowValue("${event.date.monthValue}月${event.date.dayOfMonth}日 周${PersonalEvent.DAY_NAMES[event.date.dayOfWeek.value - 1]}", chevron = false)
+                }
+                GroupDivider()
+                GroupRow(Icons.Outlined.Schedule, 1, "时间") { RowValue(event.timeLabel, chevron = false) }
+                GroupDivider()
+                GroupRow(Icons.Outlined.Place, 3, "地点") { RowValue(event.location.ifBlank { "待定" }, chevron = false) }
+                if (event.note.isNotBlank()) {
+                    GroupDivider()
+                    GroupRow(Icons.AutoMirrored.Outlined.Notes, 4, "座位") { RowValue(event.note.replace("座位 ", ""), chevron = false) }
+                }
+            }
+            Text(
+                "来源教务考试信息",
+                Modifier.fillMaxWidth().padding(top = 12.dp),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }

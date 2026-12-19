@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -35,6 +34,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.joyreverie.onebnu.ui.theme.LocalAccents
 import io.github.joyreverie.onebnu.ui.theme.Shape
+import io.github.joyreverie.onebnu.ui.glass.LocalGlass
+import io.github.joyreverie.onebnu.ui.glass.glassRim
+import io.github.joyreverie.onebnu.ui.theme.popup
+import androidx.compose.ui.draw.clip
+import io.github.joyreverie.onebnu.ui.theme.faintLine
 
 data class SemesterPickerOption(
     val key: String,
@@ -70,10 +74,11 @@ fun SemesterPicker(
             }
         } else {
             Surface(
-                modifier = Modifier.fillMaxWidth().clickable { expanded = true },
+                modifier = Modifier.fillMaxWidth().glassRim(Shape.card).clip(shape).clickable { expanded = true },
                 color = MaterialTheme.colorScheme.surface,
                 shape = shape,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                border = if (LocalGlass.current != null) null
+                else BorderStroke(1.dp, MaterialTheme.colorScheme.faintLine(0.7f)),
             ) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
@@ -101,14 +106,14 @@ fun SemesterPicker(
             }
         }
 
-        DropdownMenu(
+        BnuDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             modifier = Modifier
                 .widthIn(min = 280.dp, max = 420.dp)
                 .heightIn(max = 520.dp),
             shape = RoundedCornerShape(18.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = MaterialTheme.colorScheme.popup,
             tonalElevation = 0.dp,
             shadowElevation = 8.dp,
             border = BorderStroke(1.dp, LocalAccents.current.hairline),
@@ -165,7 +170,7 @@ fun SemesterPicker(
                     if (index < options.lastIndex) {
                         HorizontalDivider(
                             Modifier.padding(start = 54.dp, end = 14.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                            color = MaterialTheme.colorScheme.faintLine(0.45f),
                         )
                     }
                 }

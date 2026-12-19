@@ -50,12 +50,35 @@ adb shell am start -n $P/.widget.CreditsPreviewActivity                    # 学
 adb shell am start -n $P/.widget.GradePreviewActivity                      # 成绩、缓考与手动计算范围
 adb shell am start -n $P/.widget.CultivationPlanPreviewActivity            # 培养方案入口页
 adb shell am start -n $P/.widget.OneVpnPreviewActivity                     # OneVPN / CAS 中转（不提供账号数据）
+adb shell am start -n $P/.widget.ExamPreviewActivity                       # 考试安排的日历（--ez list true 看列表）
 adb shell am start -n $P/.widget.ProfileCardsPreviewActivity               # 「我的」页的提醒与小组件卡
 adb shell am start -n $P/.widget.ProfileCardsPreviewActivity --ez alarm true --ei delay 8  # 延迟起铃，可先锁屏看闹钟全屏页
 adb shell am start -n $P/.widget.SettingsPreviewActivity --es version 1.0.0  # 设置页；伪装旧版本以演练更新流程
 adb shell am start -n $P/.widget.SettingsPreviewActivity --es page services  # 首页「校园服务」入口管理
 adb shell am start -n $P/.widget.AutoUpdatePreviewActivity --es version 1.0.0  # 启动时自动检查更新的弹窗
 ```
+
+各预览页都认这几个外观参数（前三个会写进应用的外观设置）：
+
+- `--es style glass|classic`：界面风格
+- `--es theme system|light|dark`：深浅色
+- `--es color INDIGO`：色系，取 `ColorTheme` 的名字
+- `--es tier refract|blur|plain`：在新系统上查看旧系统的玻璃降级效果，只在这次进程里有效
+
+「新功能推荐」弹窗（`ui/update/WhatsNewPrompt.kt`）只在覆盖安装后弹一次。要再看一遍，先连续装两次，再删掉 `onebnu_announcement.xml` 里对应的已读标记。以后有新功能要推荐时换掉 `WHATS_NEW_ID`。
+
+## 界面风格
+
+「经典」与「液态玻璃」两套风格和色系、深浅色互不影响，代码在 `ui/glass/`。写页面时留意：
+
+- 按钮、开关、筛选片、分段选择用 `ui/components/Controls.kt` 里的 `Bnu*` 控件，页面骨架用 `BnuScaffold`，两套风格会自动切换；经典风格下它们就是 Material 原件。
+- 实时模糊与折射（`Modifier.liquidGlass`）只给浮在内容之上的少数控件用，列表里的卡片用半透明底加 `glassRim`，否则滚动会掉帧。
+- 凸起的按钮、筛选片用 `Modifier.glassKnob` 当底，和开关的滑块同一种质感；页面里的小按钮有现成的 `BnuCompactButton`、`BnuRoundButton`。
+- 自己画的可点元素加 `Modifier.glassTouch`，按下会鼓起、发亮，按着拖会拉长；它只旁听触摸，不影响点击，经典风格下没有效果。
+- 弹窗、菜单、底部弹层、日期选择用 `ui/components/Popups.kt` 里的 `BnuAlertDialog`、`BnuDropdownMenu`、`BnuBottomSheet`、`BnuDatePickerDialog`，不要直接用 Material 的；玻璃底板在 `ui/glass/GlassPanel.kt`，弹出时拍一张页面、模糊后垫在下面。
+- 水面（`Modifier.water`）常开的只有考试日历那一小块；整屏的内容用 `always = false`，点一下才起涟漪，散尽后不再产生任何一帧。
+- 桌面小组件跑不了着色器，玻璃面板由 `widget/WidgetGlass.kt` 事先画成半透明的图。
+- 玻璃风格的 `colorScheme.surface` 是半透明的：浮在其他内容上的面用 `colorScheme.popup`，想再淡一档用 `faintSurface`，不要直接改它的 alpha。
 
 ## 项目结构
 
@@ -72,7 +95,7 @@ app/src/main/java/io/github/joyreverie/onebnu/
 │   ├── parse/     教务页面解析（Jsoup）
 │   ├── remote/    教务接口
 │   └── repo/      会话与学业数据仓库
-├── ui/            Jetpack Compose 界面，按功能分包
+├── ui/            Jetpack Compose 界面，按功能分包；glass/ 是液态玻璃风格
 └── widget/        今日课表桌面小组件
 app/src/debug/     不登录即可预览各页面的调试入口
 app/src/test/      单元测试与脱敏后的页面样本

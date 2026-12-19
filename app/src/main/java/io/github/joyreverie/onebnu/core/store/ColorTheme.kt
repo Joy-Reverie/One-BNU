@@ -78,6 +78,40 @@ enum class ColorTheme(
         )
     }
 
+    /**
+     * 液态玻璃风格的光色：色相跟着代表色走，饱和度与明度统一拉到柔和透亮的一档。
+     * 主色本身是给文字和按钮用的，偏深，直接拿去晕开会发灰。
+     */
+    fun glow(): Int {
+        val r = (swatch shr 16) and 0xFF
+        val g = (swatch shr 8) and 0xFF
+        val b = swatch and 0xFF
+        val max = maxOf(r, g, b).coerceAtLeast(1)
+        // 先按比例提到高明度，再兑一点白收住饱和度；石墨这类低饱和色系仍然是素的。
+        // 人眼对绿最敏感，青、绿提到同样明度会像荧光笔，目标放低、白多兑一些
+        val green = g == max
+        val k = (if (green) 214f else 245f) / max
+        fun up(v: Int) = (v * k).toInt().coerceIn(0, 255)
+        return mix((0xFF shl 24) or (up(r) shl 16) or (up(g) shl 8) or up(b), WHITE, if (green) 0.24f else 0.06f)
+    }
+
+    /**
+     * 液态玻璃风格的英雄卡渐变，比经典风格明快。卡面上半截还要叠一层 [GLASS_SHEEN] 的反光，
+     * 压暗时按叠完之后的颜色算，白字仍不低于 [WHITE_TEXT_MIN_CONTRAST]。
+     */
+    fun glassHero(dark: Boolean): IntArray {
+        val sky = 0xFF2AA6E0.toInt()
+        val base = intArrayOf(mix(swatch, BLACK, 0.10f), swatch, mix(swatch, sky, 0.34f))
+        return base.map { raw ->
+            var c = if (dark) mix(raw, BLACK, 0.42f) else raw
+            repeat(40) {
+                if (contrastWithWhite(mix(c, WHITE, GLASS_SHEEN)) >= WHITE_TEXT_MIN_CONTRAST) return@map c
+                c = mix(c, BLACK, 0.04f)
+            }
+            c
+        }.toIntArray()
+    }
+
     private fun courseColors(primary: Int, dark: Boolean): IntArray {
         val bases = if (dark) {
             intArrayOf(0xFF223049.toInt(), 0xFF17362F.toInt(), 0xFF3E2C1D.toInt(), 0xFF302340.toInt(), 0xFF3D1F2C.toInt(), 0xFF1F3319.toInt(), 0xFF16323B.toInt(), 0xFF3A3117.toInt())
@@ -103,7 +137,10 @@ enum class ColorTheme(
         /** 白字要求的最小对比度（WCAG AA 正文）。 */
         const val WHITE_TEXT_MIN_CONTRAST = 4.5f
 
-        private fun mix(a: Int, b: Int, amount: Float): Int {
+        /** 玻璃风格彩色块顶端反光的不透明度。 */
+        const val GLASS_SHEEN = 0.14f
+
+        internal fun mix(a: Int, b: Int, amount: Float): Int {
             val t = amount.coerceIn(0f, 1f)
             fun channel(value: Int, shift: Int): Int = (value ushr shift) and 0xFF
             fun blend(shift: Int): Int = (channel(a, shift) * (1f - t) + channel(b, shift) * t).toInt().coerceIn(0, 255)

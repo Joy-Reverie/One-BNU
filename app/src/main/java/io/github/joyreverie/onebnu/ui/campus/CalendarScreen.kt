@@ -20,25 +20,19 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +67,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import io.github.joyreverie.onebnu.ui.glass.BnuScaffold
+import io.github.joyreverie.onebnu.ui.components.BnuOutlinedButton
+import io.github.joyreverie.onebnu.ui.components.BnuButton
+import io.github.joyreverie.onebnu.ui.components.BnuFilterChip
+import io.github.joyreverie.onebnu.ui.glass.glassRim
 
 private val DAYS = listOf("一", "二", "三", "四", "五", "六", "日")
 private val FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("M月d日")
@@ -165,16 +164,11 @@ fun CalendarScreen(onBack: () -> Unit) {
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("校历周次") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
-                },
-            )
-        },
+    BnuScaffold(
+        title = { Text("校历周次") },
+        onBack = onBack,
         snackbarHost = { SnackbarHost(snackbar) },
+        underTop = true,
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
@@ -190,7 +184,7 @@ fun CalendarScreen(onBack: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         views.forEach { v ->
-                            FilterChip(
+                            BnuFilterChip(
                                 selected = v == view,
                                 onClick = { view = v },
                                 label = { Text(if (v.official != null) v.label else "${v.label}（推算）") },
@@ -320,12 +314,12 @@ private fun CalendarImageCard(cal: OfficialCalendar, onOpen: () -> Unit, onSave:
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = onOpen, modifier = Modifier.weight(1f)) {
+                    BnuOutlinedButton(onClick = onOpen, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Outlined.Fullscreen, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("查看大图")
                     }
-                    Button(onClick = onSave, modifier = Modifier.weight(1f)) {
+                    BnuButton(onClick = onSave, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Outlined.Download, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("保存到相册")
@@ -419,7 +413,7 @@ private fun WeekRow(view: TermView, week: Int, isCurrent: Boolean) {
         else -> MaterialTheme.colorScheme.onSurface
     }
     Card(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().glassRim(12.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (isCurrent) MaterialTheme.colorScheme.primaryContainer
             else MaterialTheme.colorScheme.surface,

@@ -8,10 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Surface
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.ui.Modifier
@@ -28,6 +25,7 @@ class ProfileCardsPreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        applyPreviewLook(intent)
         // --ez miui true：模拟「小米且未授权桌面快捷方式」，看小组件卡上的授权提示
         if (intent.getBooleanExtra("miui", false)) MiuiShortcutPermission.previewOverride = true
         // --ez autostart true：模拟「小米且自启动关着」，看提醒卡上的「自启动未开启」一行
@@ -43,7 +41,7 @@ class ProfileCardsPreviewActivity : ComponentActivity() {
         setContent {
             OneBnuTheme {
                 ProvideScreenInfo(calculateWindowSizeClass(this)) {
-                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    PreviewSurface {
                         LazyColumn(
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 48.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),

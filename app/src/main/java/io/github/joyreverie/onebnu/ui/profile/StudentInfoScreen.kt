@@ -18,9 +18,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -34,6 +32,8 @@ import io.github.joyreverie.onebnu.ui.components.ErrorBox
 import io.github.joyreverie.onebnu.ui.components.ListSkeleton
 import io.github.joyreverie.onebnu.ui.theme.LocalScreenInfo
 import io.github.joyreverie.onebnu.ui.theme.listPadding
+import io.github.joyreverie.onebnu.ui.glass.BnuScaffold
+import io.github.joyreverie.onebnu.ui.glass.chromePadding
 
 /**
  * 学籍信息。
@@ -46,20 +46,15 @@ import io.github.joyreverie.onebnu.ui.theme.listPadding
 fun StudentInfoScreen(onBack: () -> Unit, vm: ProfileViewModel = viewModel()) {
     val state by vm.state.collectAsState()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("学籍信息") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
-                },
-            )
-        },
+    BnuScaffold(
+        title = { Text("学籍信息") },
+        onBack = onBack,
+        underTop = true,
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (val s = state) {
                 SessionRepository.State.Idle, SessionRepository.State.Loading ->
-                    Column(Modifier.padding(16.dp)) { ListSkeleton(rows = 5) }
+                    Column(Modifier.chromePadding().padding(16.dp)) { ListSkeleton(rows = 5) }
 
                 is SessionRepository.State.Failed ->
                     ErrorBox(s.message) { vm.retry() }

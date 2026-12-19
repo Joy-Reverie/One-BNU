@@ -16,6 +16,7 @@ import io.github.joyreverie.onebnu.MainActivity
 import io.github.joyreverie.onebnu.R
 import io.github.joyreverie.onebnu.core.di.ServiceLocator
 import io.github.joyreverie.onebnu.core.store.ThemeMode
+import io.github.joyreverie.onebnu.core.store.VisualStyle
 import io.github.joyreverie.onebnu.core.store.ColorTheme
 import io.github.joyreverie.onebnu.data.model.PersonalEvent
 import io.github.joyreverie.onebnu.data.model.Schedule
@@ -54,10 +55,17 @@ object TodayWidgetRenderer {
         val courseAccents: IntArray,
         /** 进度轨道还没走到的部分。 */
         val track: Int,
+        /** 液态玻璃风格时是当前色系，经典风格为 null。 */
+        val glass: ColorTheme?,
+        val dark: Boolean,
     )
 
     private const val DEFAULT_WIDTH_DP = 250
     private const val DEFAULT_HEIGHT_DP = 110
+
+    /** 两种版式的色带高度，与布局文件一致。 */
+    private const val LARGE_HEADER_DP = 46f
+    private const val SMALL_HEADER_DP = 40f
 
     /** 窄于这个宽度（dp）用 2×2 小版式：只放当前或下一节。 */
     const val SMALL_BELOW_DP = 200
@@ -116,7 +124,7 @@ object TodayWidgetRenderer {
             hasCredentials = ServiceLocator.secure.hasCredentials,
             refreshing = state.refreshing,
             lastError = state.lastError,
-            events = ServiceLocator.events.on(LocalDate.now()),
+            events = ServiceLocator.agenda.on(LocalDate.now()),
         )
     }
 
@@ -152,6 +160,7 @@ object TodayWidgetRenderer {
 
         val rv = RemoteViews(context.packageName, R.layout.widget_today)
         applyLargePalette(rv, palette)
+        applyGlass(context, rv, palette, widthDp, heightDp, LARGE_HEADER_DP)
         rv.setTextViewText(R.id.widget_date, model.dateLabel)
         rv.setTextViewText(R.id.widget_weekday, model.weekdayLabel)
         rv.setTextViewText(R.id.widget_week, model.weekLabel)
@@ -195,6 +204,7 @@ object TodayWidgetRenderer {
         val m = TodayWidgetModel.buildSmall(input(base, 10_000, today, now))
         val rv = RemoteViews(context.packageName, R.layout.widget_today_small)
         applySmallPalette(rv, palette)
+        applyGlass(context, rv, palette, widthDp, heightDp, SMALL_HEADER_DP)
         rv.setTextViewText(R.id.widget_date, m.dateLabel)
         rv.setTextViewText(R.id.widget_weekday, m.weekdayLabel)
         rv.setViewVisibility(R.id.widget_weekday, View.VISIBLE)
@@ -257,6 +267,11 @@ object TodayWidgetRenderer {
         rv.setTextViewText(R.id.row_end, r.end)
         rv.setTextViewText(R.id.row_name, r.name)
         rv.setTextColor(R.id.row_name, emphasis)
+        if (palette.glass != null) {
+            // 布局里写死的次要色是按不透明底挑的，在玻璃底上太淡
+            rv.setTextColor(R.id.row_end, palette.secondary)
+            rv.setTextColor(R.id.row_detail, palette.secondary)
+        }
         rv.setTextViewText(R.id.row_detail, if (ongoing) "进行中 · ${r.detail}" else r.detail)
         // 课程色条：颜色与应用内课表一致，已结束的淡一些
         rv.setInt(R.id.row_bar, "setColorFilter", accent)
@@ -339,6 +354,26 @@ object TodayWidgetRenderer {
         }
     }
 
+    /** 液态玻璃风格：根布局与色带的底都撤掉，换成 [WidgetGlass] 画好的半透明面板。 */
+    private fun applyGlass(context: Context, rv: RemoteViews, p: Palette, widthDp: Int, heightDp: Int, headerDp: Float) {
+        val theme = p.glass ?: return
+        val res = context.resources
+        val corner = res.getDimension(R.dimen.widget_corner) / res.displayMetrics.density
+        rv.setImageViewBitmap(R.id.widget_glass, WidgetGlass.panel(widthDp, heightDp, headerDp, corner, theme, p.dark))
+        rv.setViewVisibility(R.id.widget_glass, View.VISIBLE)
+        rv.setInt(R.id.widget_header, "setBackgroundResource", 0)
+        // 玻璃色带比卡片窄一圈，里面的字跟着往里收
+        fun px(dp: Int) = (dp * res.displayMetrics.density).roundToInt()
+        val small = headerDp == SMALL_HEADER_DP
+        rv.setViewPadding(R.id.widget_header, px(if (small) 12 else 16), px(4), px(if (small) 10 else 8), 0)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // 底色只调成全透明、不撤掉：桌面按它的圆角裁切，点击反馈也才是圆的
+            rv.setColorStateList(R.id.widget_root, "setBackgroundTintList", ColorStateList.valueOf(0))
+        } else {
+            rv.setInt(R.id.widget_root, "setBackgroundResource", 0)
+        }
+    }
+
     private fun palette(context: Context): Palette {
         val mode = runCatching { ServiceLocator.appearance.themeMode.value }.getOrDefault(ThemeMode.SYSTEM)
         val systemDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
@@ -350,18 +385,32 @@ object TodayWidgetRenderer {
         }
         val theme = runCatching { ServiceLocator.appearance.colorTheme }.getOrDefault(ColorTheme.INDIGO)
         val themePalette = theme.palette(dark)
+        val glass = runCatching { ServiceLocator.appearance.visualStyle.value }.getOrNull() == VisualStyle.LIQUID_GLASS
         return Palette(
             backgroundColor = themePalette.widgetBackground,
             heroColor = themePalette.heroCenter,
-            pillColor = themePalette.widgetPill,
+            pillColor = if (glass) 0x38FFFFFF else themePalette.widgetPill,
             primary = themePalette.primary,
-            secondary = if (dark) themePalette.secondary else 0xFF767C89.toInt(),
+            // 玻璃底透着壁纸，次要文字要深一档才稳得住
+            secondary = when {
+                glass && dark -> 0xFFC3CAD8.toInt()
+                glass -> 0xFF4C5363.toInt()
+                dark -> themePalette.secondary
+                else -> 0xFF767C89.toInt()
+            },
             accent = themePalette.secondary,
             onHero = if (dark) 0xFFF5F7FB.toInt() else 0xFFFFFFFF.toInt(),
             onHeroDim = if (dark) 0xFFD0D7E3.toInt() else 0xFFDCE6F8.toInt(),
             // 色条要的是课表里那条深一档的强调色；浅底色（courseColors）在白底上几乎看不见
             courseAccents = themePalette.courseAccents,
-            track = if (dark) 0xFF2B313C.toInt() else 0xFFE6E9F0.toInt(),
+            track = when {
+                glass && dark -> 0xFF6B7890.toInt()
+                glass -> 0xFFC2CBDB.toInt()
+                dark -> 0xFF2B313C.toInt()
+                else -> 0xFFE6E9F0.toInt()
+            },
+            glass = theme.takeIf { glass },
+            dark = dark,
         )
     }
 

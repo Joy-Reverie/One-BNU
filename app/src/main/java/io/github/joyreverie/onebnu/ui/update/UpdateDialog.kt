@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.joyreverie.onebnu.core.update.ReleaseInfo
 import io.github.joyreverie.onebnu.core.update.UpdateInstaller
+import io.github.joyreverie.onebnu.ui.components.BnuAlertDialog
 
 /** 更新对话框里的来源提示。 */
 const val DOWNLOAD_SOURCE_NOTICE = "安装包由 GitHub 提供，下载前请注意网络环境。"
@@ -39,7 +39,7 @@ fun UpdateDialog(
     ).joinToString(" · ")
     val notes = release.plainNotes()
 
-    AlertDialog(
+    BnuAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("发现新版本 ${release.tag}") },
         text = {

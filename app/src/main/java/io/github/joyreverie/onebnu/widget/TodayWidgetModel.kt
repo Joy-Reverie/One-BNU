@@ -34,11 +34,13 @@ object TodayWidgetModel {
         val colorIndex: Int,
         /** 用户自己加的日程，而不是课。 */
         val isEvent: Boolean = false,
+        /** 考试也是日程，但课名里已经写着「考试」，第二行不再标。 */
+        val isExam: Boolean = false,
         /** 进行中时已过去的时长比例 0～1，其余状态为 null。 */
         val progress: Float? = null,
     ) {
         /** 第二行：教室 · 教师 · 节次（日程则是 日程 · 地点）。 */
-        val detail: String get() = listOf(if (isEvent) "日程" else "", location, teacher, periods)
+        val detail: String get() = listOf(if (isEvent && !isExam) "日程" else "", location, teacher, periods)
             .filter { it.isNotBlank() }.joinToString(" · ")
     }
 
@@ -165,7 +167,8 @@ object TodayWidgetModel {
         } else {
             emptyList()
         }
-        val rows = (courseRows + eventRows).sortedBy { it.start }
+        // 同一时刻开始的，考试排在前面
+        val rows = (courseRows + eventRows).sortedWith(compareBy({ it.start }, { !it.isExam }))
         if (rows.isEmpty()) {
             return Model(dateLabel, weekdayLabel, weekLabel, refreshingLabel, emptyList(), null, "今天没有课 ☕")
         }
@@ -183,9 +186,11 @@ object TodayWidgetModel {
     /** 「3 节课」「3 节课 · 1 日程」「2 日程」。 */
     private fun countLabel(rows: List<Row>): String {
         val courses = rows.count { !it.isEvent }
-        val events = rows.size - courses
+        val exams = rows.count { it.isExam }
+        val events = rows.size - courses - exams
         return listOfNotNull(
             courses.takeIf { it > 0 }?.let { "$it 节课" },
+            exams.takeIf { it > 0 }?.let { "$it 考试" },
             events.takeIf { it > 0 }?.let { "$it 日程" },
         ).joinToString(" · ")
     }
@@ -214,7 +219,7 @@ object TodayWidgetModel {
         start = e.start.format(PersonalEvent.HM),
         end = e.end.format(PersonalEvent.HM),
         name = e.title,
-        location = e.location,
+        location = listOf(e.location, if (e.isExam) e.note else "").filter { it.isNotBlank() }.joinToString(" · "),
         teacher = "",
         periods = "",
         status = when {
@@ -224,6 +229,7 @@ object TodayWidgetModel {
         },
         colorIndex = EVENT_COLOR_INDEX,
         isEvent = true,
+        isExam = e.isExam,
         progress = progressOf(e.start, e.end, now),
     )
 

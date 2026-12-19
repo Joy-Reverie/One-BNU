@@ -25,27 +25,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.TableRows
 import androidx.compose.material.icons.outlined.ViewAgenda
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -70,6 +64,7 @@ import io.github.joyreverie.onebnu.data.model.GpaCalculator
 import io.github.joyreverie.onebnu.data.model.GpaScale
 import io.github.joyreverie.onebnu.data.model.GpaSummary
 import io.github.joyreverie.onebnu.data.model.Grade
+import io.github.joyreverie.onebnu.ui.components.BnuAlertDialog
 import io.github.joyreverie.onebnu.ui.components.BnuCard
 import io.github.joyreverie.onebnu.ui.components.CacheBanner
 import io.github.joyreverie.onebnu.ui.components.EmptyBox
@@ -85,42 +80,45 @@ import io.github.joyreverie.onebnu.ui.theme.Shape
 import io.github.joyreverie.onebnu.ui.theme.glow
 import io.github.joyreverie.onebnu.ui.theme.listPadding
 import java.util.Locale
+import io.github.joyreverie.onebnu.ui.glass.BnuScaffold
+import io.github.joyreverie.onebnu.ui.glass.LocalGlass
+import io.github.joyreverie.onebnu.ui.glass.PinnedHeader
+import io.github.joyreverie.onebnu.ui.glass.glassRim
+import io.github.joyreverie.onebnu.ui.glass.glassSheen
+import io.github.joyreverie.onebnu.ui.theme.faintLine
+import io.github.joyreverie.onebnu.ui.components.BnuRefreshAction
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GradeScreen(vm: GradeViewModel = viewModel()) {
     val s by vm.state.collectAsState()
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("成绩", style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            "平时 · 期末 · 绩点",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-                actions = {
-                    IconButton(onClick = { vm.load(forceRefresh = true) }) {
-                        Icon(Icons.Filled.Refresh, "刷新成绩")
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            if (s.fromCache) {
-                CacheBanner(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                    refreshing = s.refreshing,
+    BnuScaffold(
+        title = {
+            Column {
+                Text("成绩", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "平时 · 期末 · 绩点",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Box(Modifier.weight(1f)) {
+        },
+        actions = {
+            BnuRefreshAction("刷新成绩", onClick = { vm.load(forceRefresh = true) })
+        },
+        barColor = MaterialTheme.colorScheme.background,
+        underTop = true,
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            PinnedHeader(
+                visible = s.fromCache,
+                header = {
+                    CacheBanner(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                        refreshing = s.refreshing,
+                    )
+                },
+            ) {
                 when {
                     s.loading -> LoadingBox("正在查询成绩…")
                     s.error != null -> ErrorBox(s.error!!) { vm.load(forceRefresh = true) }
@@ -375,7 +373,7 @@ private fun CourseSelectionDialog(
         mutableStateOf(eligibleKeys - s.manuallyExcludedCourseKeys)
     }
 
-    AlertDialog(
+    BnuAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("选择计点课程") },
         text = {
@@ -458,7 +456,9 @@ private fun GradeSummaryCard(summary: GpaSummary, scale: GpaScale, compact: Bool
             .fillMaxWidth()
             .clip(RoundedCornerShape(Shape.cardLarge))
             .background(accents.heroGradient)
-            .glow(Color.White, alpha = 0.16f, cx = 0.95f, cy = -0.15f, radius = 0.65f),
+            .glow(Color.White, alpha = 0.16f, cx = 0.95f, cy = -0.15f, radius = 0.65f)
+            .glassSheen()
+            .glassRim(Shape.cardLarge, strength = 0.7f),
     ) {
         if (compact) {
             Column(Modifier.padding(20.dp)) {
@@ -556,9 +556,10 @@ private fun GradeRow(
     val hasBreakdown = !g.usualScoreText.isNullOrBlank() || !g.finalScoreText.isNullOrBlank()
     var expanded by rememberSaveable(g.calculationKey) { mutableStateOf(false) }
     Card(
-        modifier.fillMaxWidth().clickable { expanded = !expanded },
+        modifier.fillMaxWidth().glassRim(12.dp).clickable { expanded = !expanded },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        border = if (LocalGlass.current != null) null
+        else BorderStroke(1.dp, MaterialTheme.colorScheme.faintLine(0.55f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(Modifier.padding(16.dp)) {
@@ -583,7 +584,7 @@ private fun GradeRow(
 
             if (expanded) {
                 Spacer(Modifier.height(14.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                HorizontalDivider(color = MaterialTheme.colorScheme.faintLine(0.6f))
                 Spacer(Modifier.height(14.dp))
                 ScoreBreakdown(g)
             }

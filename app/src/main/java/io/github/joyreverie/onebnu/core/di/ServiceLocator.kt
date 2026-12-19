@@ -12,11 +12,13 @@ import io.github.joyreverie.onebnu.core.net.SessionAuthenticator
 import io.github.joyreverie.onebnu.core.net.PortalSso
 import io.github.joyreverie.onebnu.core.net.SsoCoordinator
 import io.github.joyreverie.onebnu.core.notify.ClassReminder
+import io.github.joyreverie.onebnu.core.store.Agenda
 import io.github.joyreverie.onebnu.core.store.AppearanceStore
 import io.github.joyreverie.onebnu.core.store.Campus
 import io.github.joyreverie.onebnu.core.store.CampusStore
 import io.github.joyreverie.onebnu.core.store.CreditCategoryStore
 import io.github.joyreverie.onebnu.core.store.DeviceIdentity
+import io.github.joyreverie.onebnu.core.store.ExamEventStore
 import io.github.joyreverie.onebnu.core.store.PersonalEventStore
 import io.github.joyreverie.onebnu.core.store.OfflineCache
 import io.github.joyreverie.onebnu.core.store.ScheduleCache
@@ -42,6 +44,7 @@ private class CampusRuntime(
     val scheduleCache: ScheduleCache,
     val offlineCache: OfflineCache,
     val events: PersonalEventStore,
+    val examEvents: ExamEventStore,
     val creditCategories: CreditCategoryStore,
     val diagnostics: NetworkDiagnostics,
 ) {
@@ -54,7 +57,9 @@ private class CampusRuntime(
         offlineCache,
         useOfficialCalendar = true,
         campus = campus,
+        onExams = examEvents::replace,
     )
+    val agenda = Agenda(events, examEvents, settings)
     val session = SessionRepository(api, auth, secure, offlineCache)
 }
 
@@ -89,6 +94,8 @@ object ServiceLocator {
     val scheduleCache: ScheduleCache get() = current.scheduleCache
     val offlineCache: OfflineCache get() = current.offlineCache
     val events: PersonalEventStore get() = current.events
+    /** 个人日程 + 考试；要展示或提醒时读它，编辑才用 [events]。 */
+    val agenda: Agenda get() = current.agenda
     val creditCategories: CreditCategoryStore get() = current.creditCategories
     val device: DeviceIdentity? get() = currentDevice()
 
@@ -129,6 +136,8 @@ object ServiceLocator {
                 scheduleCache = ScheduleCache(app, campus, changed),
                 offlineCache = OfflineCache(app, campus),
                 events = PersonalEventStore(app, campus, changed),
+                // 没打开「考试加入课程表」时，考试变了也不影响小组件和提醒
+                examEvents = ExamEventStore(app, campus) { if (settings.examsInSchedule) changed() },
                 creditCategories = CreditCategoryStore(app, campus),
                 diagnostics = NetworkDiagnostics(http, campus),
             )
@@ -151,6 +160,17 @@ object ServiceLocator {
         ClassReminder.reschedule(app)
     }
 
+    /**
+     * 打开或关闭「考试加入课程表」。打开时顺便把各轮考试都查一遍（有缓存用缓存），
+     * 不必先去考试页逐轮点开；小组件与提醒立即跟着变。
+     */
+    fun setExamsInSchedule(on: Boolean) {
+        current.settings.examsInSchedule = on
+        TodayWidgetProvider.updateAll(app)
+        ClassReminder.reschedule(app)
+        if (on) current.repo.syncExamsInBackground()
+    }
+
     fun signOut(forgetCredentials: Boolean) {
         PortalSso.clear(activeCampus)
         OneVpnSso.reset()
@@ -166,16 +186,18 @@ object ServiceLocator {
         WidgetState(app, activeCampus).clear()
         current.scheduleCache.clear()
         current.offlineCache.clear()
+        current.examEvents.clear()
         ClassReminder.reschedule(app)
     }
 
     /** 登录另一个账号前清理上一账号的教务快照与组件数据。 */
     fun clearAcademicData() {
+        current.repo.resetPrefetch()
         current.offlineCache.clear()
+        current.examEvents.clear()
         current.scheduleCache.clear()
         current.session.clear()
         current.api.invalidate()
-        current.repo.resetPrefetch()
         PortalSso.clear(activeCampus)
         // 云盘的会话在内嵌页里一直有效：换了账号还接着用，新账号就会看到上一个账号的文件
         PanSso.reset()

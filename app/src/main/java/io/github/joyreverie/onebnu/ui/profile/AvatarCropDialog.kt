@@ -50,6 +50,7 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import io.github.joyreverie.onebnu.ui.theme.popup
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,10 +69,10 @@ fun AvatarCropDialog(
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.popup,
         ) {
             Scaffold(
-                containerColor = MaterialTheme.colorScheme.surface,
+                containerColor = MaterialTheme.colorScheme.popup,
                 topBar = {
                     TopAppBar(
                         title = { Text("设置头像") },
@@ -92,7 +93,7 @@ fun AvatarCropDialog(
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surface,
+                            containerColor = MaterialTheme.colorScheme.popup,
                         ),
                     )
                 },

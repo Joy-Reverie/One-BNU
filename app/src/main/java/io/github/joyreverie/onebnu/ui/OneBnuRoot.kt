@@ -21,7 +21,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -89,6 +88,7 @@ import io.github.joyreverie.onebnu.ui.theme.LocalScreenInfo
 import io.github.joyreverie.onebnu.ui.theme.OneBnuTheme
 import io.github.joyreverie.onebnu.ui.theme.ProvideScreenInfo
 import io.github.joyreverie.onebnu.ui.update.AutoUpdatePrompt
+import io.github.joyreverie.onebnu.ui.update.WhatsNewPrompt
 import io.github.joyreverie.onebnu.ui.announcement.AnnouncementPrompt
 import io.github.joyreverie.onebnu.ui.announcement.AnnouncementHistoryScreen
 import io.github.joyreverie.onebnu.ui.web.WebScreen
@@ -97,6 +97,22 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import io.github.joyreverie.onebnu.ui.components.OfflineBanner
+import io.github.joyreverie.onebnu.ui.glass.ChromeInsets
+import io.github.joyreverie.onebnu.ui.glass.EdgeFade
+import io.github.joyreverie.onebnu.ui.glass.HighRefreshEffect
+import io.github.joyreverie.onebnu.ui.glass.GLASS_TAB_BAR_SPACE
+import io.github.joyreverie.onebnu.ui.glass.GlassTab
+import io.github.joyreverie.onebnu.ui.glass.GlassTabBar
+import io.github.joyreverie.onebnu.ui.glass.LocalChrome
+import io.github.joyreverie.onebnu.ui.glass.LocalGlass
+import io.github.joyreverie.onebnu.ui.glass.LocalSystemBarsHandled
+import io.github.joyreverie.onebnu.ui.glass.appBackground
+import io.github.joyreverie.onebnu.ui.glass.backdropSource
+import io.github.joyreverie.onebnu.ui.glass.rememberBackdrop
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.NavigationRailDefaults
+import androidx.compose.ui.graphics.Color
 
 object Routes {
     const val LOGIN = "login"
@@ -170,10 +186,13 @@ private val TABS = listOf(
     Tab(Routes.PROFILE, "我的", Icons.Outlined.Person, Icons.Filled.Person),
 )
 
+private val GLASS_TABS = TABS.map { GlassTab(it.label, it.icon, it.selectedIcon) }
+
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
 fun OneBnuRoot(windowSizeClass: WindowSizeClass) {
     OneBnuTheme {
+        HighRefreshEffect()
         ProvideScreenInfo(windowSizeClass) {
             val activeCampus by ServiceLocator.activeCampusFlow.collectAsState()
             val screen = LocalScreenInfo.current
@@ -234,14 +253,24 @@ fun OneBnuRoot(windowSizeClass: WindowSizeClass) {
 
             // 四个页签自己给底栏留位置，不再由外层按「底栏在不在」动态加内边距：
             // 否则从首页打开网页等详情页时底栏一消失，正在淡出的首页瞬间变高、滚动位置被夹回去，看着像先跳一下再开页面。
-            val tabBarSpace = if (screen.useNavRail) 0.dp
-            else BOTTOM_NAV_HEIGHT + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            val glass = LocalGlass.current != null
+            val navHeight = if (glass) GLASS_TAB_BAR_SPACE else BOTTOM_NAV_HEIGHT
+            val tabBarSpace = if (screen.useNavRail) {
+                // 玻璃风格没有实色底，内容停在手势条上方会被切出一道硬边，让它滚到屏幕底
+                if (glass) WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding() else 0.dp
+            } else navHeight + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            // 玻璃底栏要折射从它底下滚过的页面；经典风格与老系统下为 null，页面照常直接画
+            val backdrop = rememberBackdrop()
 
             val graph: @Composable (Modifier) -> Unit = { mod ->
                 NavHost(
                     navController = nav,
                     startDestination = if (loggedIn) Routes.HOME else Routes.LOGIN,
                     modifier = mod,
+                    // 玻璃风格的页面本身是透明的，共用底下的柔光；默认 0.7 秒的交叉淡化会让两页文字叠在一起，
+                    // 改成旧页先快速退场、新页再接上。经典风格保持默认
+                    enterTransition = { if (glass) fadeIn(tween(240, delayMillis = 70)) else fadeIn(tween(700)) },
+                    exitTransition = { if (glass) fadeOut(tween(110)) else fadeOut(tween(700)) },
                 ) {
                     composable(Routes.LOGIN) {
                         LoginScreen(
@@ -276,8 +305,9 @@ fun OneBnuRoot(windowSizeClass: WindowSizeClass) {
                 // 宽屏 / 横屏用侧边导航：横屏时底部栏会吃掉本就紧张的高度。
                 // 这条分支没有 Scaffold，背景要自己铺，否则会透出系统窗口底色（深色模式下就是一片白）。
                 if (showNav && screen.useNavRail) {
-                    Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    Row(Modifier.fillMaxSize().appBackground()) {
                         NavigationRail(
+                            containerColor = if (glass) Color.Transparent else NavigationRailDefaults.ContainerColor,
                             modifier = Modifier.windowInsetsPadding(
                                 WindowInsets.safeDrawing.only(
                                     WindowInsetsSides.Start + WindowInsetsSides.Vertical,
@@ -301,21 +331,27 @@ fun OneBnuRoot(windowSizeClass: WindowSizeClass) {
                         // 同时把可用宽度告诉下游，限宽居中才不会被侧栏顶偏。
                         CompositionLocalProvider(
                             LocalScreenInfo provides screen.shrunkBy(RAIL_WIDTH),
+                            LocalSystemBarsHandled provides true,
                         ) {
                             graph(
                                 Modifier
                                     .weight(1f)
                                     .windowInsetsPadding(
                                         WindowInsets.safeDrawing.only(
-                                            WindowInsetsSides.End + WindowInsetsSides.Vertical,
+                                            WindowInsetsSides.End +
+                                                if (glass) WindowInsetsSides.Top else WindowInsetsSides.Vertical,
                                         ),
                                     ),
                             )
                         }
                     }
                 } else {
-                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                        graph(Modifier.fillMaxSize())
+                    Box(Modifier.fillMaxSize().appBackground()) {
+                        // 详情页没有底栏，不录画面；网页也就不会被画进玻璃里
+                        graph(Modifier.fillMaxSize().backdropSource(backdrop.takeIf { showNav }))
+                        if (glass && showNav) {
+                            EdgeFade(tabBarSpace + 14.dp, top = false, Modifier.align(Alignment.BottomCenter))
+                        }
                         // 底栏浮在页面之上；进出详情页时滑出 / 滑回，不改变下面页面的尺寸
                         AnimatedVisibility(
                             visible = showNav,
@@ -323,7 +359,17 @@ fun OneBnuRoot(windowSizeClass: WindowSizeClass) {
                             enter = slideInVertically(tween(260)) { it } + fadeIn(tween(260)),
                             exit = slideOutVertically(tween(220)) { it } + fadeOut(tween(220)),
                         ) {
-                            CircleTabBar(current, onTab)
+                            if (glass) {
+                                GlassTabBar(
+                                    tabs = GLASS_TABS,
+                                    selectedIndex = TABS.indexOfFirst { it.route == current },
+                                    onSelect = { onTab(TABS[it]) },
+                                    backdrop = backdrop.takeIf { showNav },
+                                    modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
+                                )
+                            } else {
+                                CircleTabBar(current, onTab)
+                            }
                         }
                     }
                 }
@@ -336,7 +382,7 @@ fun OneBnuRoot(windowSizeClass: WindowSizeClass) {
                             // 底部导航栏属于同一个根 Box，额外留出它的高度，
                             // 这样提醒会落在导航栏上方的空白处；导航栏模式切到侧栏时不需要这段偏移。
                             .padding(
-                                bottom = if (showNav && !screen.useNavRail) BOTTOM_NAV_HEIGHT else 0.dp,
+                                bottom = if (showNav && !screen.useNavRail) navHeight else 0.dp,
                             )
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                     )
@@ -346,6 +392,8 @@ fun OneBnuRoot(windowSizeClass: WindowSizeClass) {
             // 启动时联网自动检查更新（设置里可关）；对话框浮在任何页面之上
             AutoUpdatePrompt()
             AnnouncementPrompt()
+            // 更新后推荐一次新功能；登录页和详情页上不打扰
+            if (loggedIn && showNav) WhatsNewPrompt()
         }
     }
 }
@@ -380,10 +428,28 @@ private fun CircleTabBar(current: String?, onTab: (Tab) -> Unit) {
     }
 }
 
-/** 页签页面：底部留出底栏的高度，内容不被浮在上面的底栏挡住。 */
+/**
+ * 页签页面：底部留出底栏的高度，内容不被浮在上面的底栏挡住。
+ * 玻璃风格里内容要从底栏底下滚过去，高度改经 [LocalChrome] 交给页面自己加进滚动区的内边距。
+ */
 @Composable
 private fun TabPage(bottom: Dp, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().padding(bottom = bottom)) { content() }
+    if (LocalGlass.current == null) {
+        Box(Modifier.fillMaxSize().padding(bottom = bottom)) { content() }
+        return
+    }
+    val statusBar = if (LocalSystemBarsHandled.current) 0.dp
+    else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    CompositionLocalProvider(
+        LocalChrome provides ChromeInsets(top = statusBar, bottom = bottom),
+        LocalContentColor provides MaterialTheme.colorScheme.onBackground,
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            content()
+            // 没有顶栏的页面（首页、我的）滚到状态栏底下时渐隐，不和时间、电量叠在一起
+            if (statusBar > 0.dp) EdgeFade(statusBar + 10.dp, top = true)
+        }
+    }
 }
 
 private fun hasInternet(context: android.content.Context): Boolean {

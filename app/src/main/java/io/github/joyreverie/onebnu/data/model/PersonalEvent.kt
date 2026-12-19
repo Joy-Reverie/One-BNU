@@ -31,6 +31,9 @@ data class PersonalEvent(
 
     val repeats: Boolean get() = repeatDays.isNotEmpty()
 
+    /** 由教务考试安排生成的（见 [ExamEvents]）：只读，随考试安排更新。 */
+    val isExam: Boolean get() = id.startsWith(EXAM_PREFIX)
+
     /** 这一天是否有这条日程。 */
     fun occursOn(day: LocalDate): Boolean {
         if (!repeats) return day == date
@@ -54,6 +57,7 @@ data class PersonalEvent(
         }
 
     companion object {
+        const val EXAM_PREFIX = "exam:"
         val HM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
         val DAY_NAMES = listOf("一", "二", "三", "四", "五", "六", "日")
         val EVERY_DAY: Set<Int> = (1..7).toSet()

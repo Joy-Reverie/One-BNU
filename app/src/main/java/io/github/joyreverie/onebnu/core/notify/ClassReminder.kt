@@ -184,7 +184,7 @@ object ClassReminder {
     fun upcoming(context: Context, now: LocalDateTime = LocalDateTime.now()): List<ReminderItem> {
         val settings = ServiceLocator.settings
         val schedule = if (settings.remindClasses) ServiceLocator.scheduleCache.load()?.schedule else null
-        val events = if (settings.remindEvents) ServiceLocator.events.all() else emptyList()
+        val events = if (settings.remindEvents) ServiceLocator.agenda.all() else emptyList()
         return ReminderPlanner.items(
             schedule, events, now.toLocalDate(), LOOKAHEAD_DAYS, settings.periodTimes,
             useOfficialCalendar = true,
@@ -201,7 +201,7 @@ object ClassReminder {
         val settings = ServiceLocator.settings
         return ReminderPlanner.nextOccurrence(
             schedule = if (settings.remindClasses) ServiceLocator.scheduleCache.load()?.schedule else null,
-            events = if (settings.remindEvents) ServiceLocator.events.all() else emptyList(),
+            events = if (settings.remindEvents) ServiceLocator.agenda.all() else emptyList(),
             now = now,
             leadMinutes = settings.reminderLeadMinutes,
             periodTimes = settings.periodTimes,

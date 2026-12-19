@@ -29,9 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Phone
@@ -39,22 +37,16 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -80,10 +72,16 @@ import io.github.joyreverie.onebnu.data.model.ContactHours
 import io.github.joyreverie.onebnu.data.model.ContactRow
 import io.github.joyreverie.onebnu.data.model.ContactTel
 import io.github.joyreverie.onebnu.data.model.EmergencyContact
+import io.github.joyreverie.onebnu.ui.components.BnuAlertDialog
 import io.github.joyreverie.onebnu.ui.components.BnuCard
 import io.github.joyreverie.onebnu.ui.theme.LocalAccents
 import io.github.joyreverie.onebnu.ui.theme.LocalScreenInfo
 import io.github.joyreverie.onebnu.ui.theme.listPadding
+import io.github.joyreverie.onebnu.ui.glass.BnuScaffold
+import io.github.joyreverie.onebnu.ui.components.BnuFilterChip
+import io.github.joyreverie.onebnu.ui.glass.PinnedHeader
+import io.github.joyreverie.onebnu.ui.glass.glassRim
+import io.github.joyreverie.onebnu.ui.components.BnuAddButton
 
 /** 搜索结果最多列这么多条，再多就提示缩小范围。 */
 private const val MAX_HITS = 80
@@ -105,51 +103,51 @@ fun ContactsScreen(onBack: () -> Unit) {
     var deleting by remember { mutableStateOf<PhoneEntry?>(null) }
     val searching = query.isNotBlank()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("校内联系方式") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
-                },
-            )
-        },
+    BnuScaffold(
+        title = { Text("校内联系方式") },
+        onBack = onBack,
         floatingActionButton = {
-            FloatingActionButton(onClick = { adding = true }) { Icon(Icons.Filled.Add, "添加号码") }
+            BnuAddButton("添加号码", onClick = { adding = true })
         },
+        underTop = true,
     ) { padding ->
-        val pad = LocalScreenInfo.current.listPadding(top = 4.dp, bottom = 88.dp)
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            SearchBox(query, onChange = { query = it }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-            if (!searching) {
-                GroupChips(directory.groups, selected) { selected = it }
-            }
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = pad,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                when {
-                    searching -> searchResults(directory, custom, query, onDial = { dial(context, it) })
-                    selected == null -> {
-                        item { EmergencyCard(directory.emergency) { dial(context, it) } }
-                        if (custom.isNotEmpty()) {
-                            item { CustomCard(custom, onDial = { dial(context, it) }, onDelete = { deleting = it }) }
-                        }
-                        items(directory.groups, key = { it.id }) { g ->
-                            GroupCard(
-                                group = g,
-                                updated = directory.updated,
-                                expanded = expanded[g.id] == true,
-                                onToggle = { expanded[g.id] = expanded[g.id] != true },
-                                onDial = { dial(context, it) },
-                            )
-                        }
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            PinnedHeader(
+                visible = true,
+                header = {
+                    SearchBox(query, onChange = { query = it }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                    if (!searching) {
+                        GroupChips(directory.groups, selected) { selected = it }
                     }
-                    else -> {
-                        val g = directory.groups.first { it.id == selected }
-                        item {
-                            GroupCard(group = g, updated = directory.updated, expanded = true, onToggle = null, onDial = { dial(context, it) })
+                },
+            ) {
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = LocalScreenInfo.current.listPadding(top = 4.dp, bottom = 88.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    when {
+                        searching -> searchResults(directory, custom, query, onDial = { dial(context, it) })
+                        selected == null -> {
+                            item { EmergencyCard(directory.emergency) { dial(context, it) } }
+                            if (custom.isNotEmpty()) {
+                                item { CustomCard(custom, onDial = { dial(context, it) }, onDelete = { deleting = it }) }
+                            }
+                            items(directory.groups, key = { it.id }) { g ->
+                                GroupCard(
+                                    group = g,
+                                    updated = directory.updated,
+                                    expanded = expanded[g.id] == true,
+                                    onToggle = { expanded[g.id] = expanded[g.id] != true },
+                                    onDial = { dial(context, it) },
+                                )
+                            }
+                        }
+                        else -> {
+                            val g = directory.groups.first { it.id == selected }
+                            item {
+                                GroupCard(group = g, updated = directory.updated, expanded = true, onToggle = null, onDial = { dial(context, it) })
+                            }
                         }
                     }
                 }
@@ -168,7 +166,7 @@ fun ContactsScreen(onBack: () -> Unit) {
         )
     }
     deleting?.let { e ->
-        AlertDialog(
+        BnuAlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text("删除「${e.name}」") },
             text = { Text("将从本机移除这条号码。") },
@@ -190,7 +188,7 @@ private fun SearchBox(query: String, onChange: (String) -> Unit, modifier: Modif
     TextField(
         value = query,
         onValueChange = onChange,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().glassRim(16.dp),
         placeholder = { Text("搜部门、业务、老师、楼号或号码", maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(Icons.Filled.Search, null) },
         trailingIcon = {
@@ -218,19 +216,19 @@ private fun GroupChips(groups: List<ContactGroup>, selected: String?, onSelect: 
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
-            FilterChip(
+            BnuFilterChip(
                 selected = selected == null,
                 onClick = { onSelect(null) },
                 label = { Text("全部") },
-                colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surface),
+                containerColor = MaterialTheme.colorScheme.surface,
             )
         }
         items(groups, key = { it.id }) { g ->
-            FilterChip(
+            BnuFilterChip(
                 selected = selected == g.id,
                 onClick = { onSelect(if (selected == g.id) null else g.id) },
                 label = { Text(g.title) },
-                colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surface),
+                containerColor = MaterialTheme.colorScheme.surface,
             )
         }
     }

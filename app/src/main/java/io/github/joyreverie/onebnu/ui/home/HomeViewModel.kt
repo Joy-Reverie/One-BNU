@@ -38,7 +38,7 @@ class HomeViewModel : ViewModel() {
 
     private val repo = ServiceLocator.repo
     private val settings = ServiceLocator.settings
-    private val events = ServiceLocator.events
+    private val agenda = ServiceLocator.agenda
 
     private val _state = MutableStateFlow(HomeUiState(greeting = greetingFor(LocalTime.now()), periodTimes = settings.periodTimes))
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
@@ -46,7 +46,7 @@ class HomeViewModel : ViewModel() {
     init {
         refresh()
         viewModelScope.launch {
-            events.events.collect { all ->
+            agenda.events.collect { all ->
                 val today = LocalDate.now()
                 _state.value = _state.value.copy(todayEvents = all.filter { it.occursOn(today) }.sortedBy { it.start })
             }
@@ -68,7 +68,7 @@ class HomeViewModel : ViewModel() {
         val today = LocalDate.now()
         if (today != stateDate) {
             _state.value = _state.value.copy(
-                todayEvents = events.events.value.filter { it.occursOn(today) }.sortedBy { it.start },
+                todayEvents = agenda.on(today),
             )
             refresh()
         } else {

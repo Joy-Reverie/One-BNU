@@ -21,14 +21,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.OpenInBrowser
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +53,8 @@ import okhttp3.Cookie
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import android.util.Log
+import io.github.joyreverie.onebnu.ui.glass.BnuScaffold
+import io.github.joyreverie.onebnu.ui.components.BnuRefreshAction
 
 private const val TAG = "OneBNU/WebView"
 
@@ -214,29 +213,21 @@ fun WebScreen(
 
     BackHandler(enabled = canGoBack) { webView?.goBack() }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = {
-                    IconButton(onClick = { if (canGoBack) webView?.goBack() else onBack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { webView?.reload() }) { Icon(Icons.Filled.Refresh, "刷新") }
-                    IconButton(onClick = {
-                        runCatching {
-                            context.startActivity(
-                                android.content.Intent(
-                                    android.content.Intent.ACTION_VIEW,
-                                    android.net.Uri.parse(webView?.url ?: url),
-                                ),
-                            )
-                        }
-                    }) { Icon(Icons.Filled.OpenInBrowser, "在浏览器中打开") }
-                },
-            )
+    BnuScaffold(
+        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        onBack = { if (canGoBack) webView?.goBack() else onBack() },
+        actions = {
+            BnuRefreshAction("刷新", onClick = { webView?.reload() })
+            IconButton(onClick = {
+                runCatching {
+                    context.startActivity(
+                        android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse(webView?.url ?: url),
+                        ),
+                    )
+                }
+            }) { Icon(Icons.Filled.OpenInBrowser, "在浏览器中打开") }
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {

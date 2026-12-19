@@ -88,6 +88,9 @@ import kotlin.math.sin
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import io.github.joyreverie.onebnu.ui.glass.LocalGlass
+import io.github.joyreverie.onebnu.ui.glass.glassRim
+import io.github.joyreverie.onebnu.ui.glass.glassSheen
 
 /*
  * 动效小件：滚动数字、完成反馈按钮、惯性滚轮。
@@ -170,7 +173,8 @@ fun MorphButton(
             spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
             label = "width",
         )
-        val radius by animateDpAsState(if (collapsed) height / 2 else corner, tween(220), label = "corner")
+        val pill = collapsed || LocalGlass.current != null
+        val radius by animateDpAsState(if (pill) height / 2 else corner, tween(220), label = "corner")
         if (done) Burst(Modifier.size(height))
         Box(
             Modifier
@@ -179,6 +183,8 @@ fun MorphButton(
                 .graphicsLayer { scaleX = press; scaleY = press }
                 .clip(RoundedCornerShape(radius))
                 .background(background)
+                .glassSheen()
+                .glassRim(999.dp, strength = 0.8f)
                 .clickable(
                     interactionSource = source,
                     indication = ripple(),

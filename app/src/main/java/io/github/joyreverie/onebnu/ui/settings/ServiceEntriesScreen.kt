@@ -11,19 +11,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -31,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -39,6 +33,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import io.github.joyreverie.onebnu.core.di.ServiceLocator
 import io.github.joyreverie.onebnu.ui.components.SectionCard
+import io.github.joyreverie.onebnu.ui.components.switchRowClip
 import io.github.joyreverie.onebnu.ui.home.FoldHandle
 import io.github.joyreverie.onebnu.ui.home.ServiceIcon
 import io.github.joyreverie.onebnu.ui.home.ServiceSlots
@@ -48,6 +43,8 @@ import io.github.joyreverie.onebnu.ui.home.serviceEntries
 import io.github.joyreverie.onebnu.ui.home.withPinned
 import io.github.joyreverie.onebnu.ui.theme.LocalScreenInfo
 import io.github.joyreverie.onebnu.ui.theme.listPadding
+import io.github.joyreverie.onebnu.ui.glass.BnuScaffold
+import io.github.joyreverie.onebnu.ui.components.BnuSwitch
 
 /**
  * 设置 → 校园服务：挑首页「校园服务」默认展示哪些入口，最多 [pinnedServiceLimit] 个，和首页收起时一样整行整行地算
@@ -78,15 +75,10 @@ fun ServiceEntriesScreen(onBack: () -> Unit) {
         Toast.makeText(context, "默认最多展示 $limit 个入口", Toast.LENGTH_SHORT)
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("校园服务") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
-                },
-            )
-        },
+    BnuScaffold(
+        title = { Text("校园服务") },
+        onBack = onBack,
+        underTop = true,
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
@@ -129,7 +121,7 @@ fun ServiceEntriesScreen(onBack: () -> Unit) {
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .switchRowClip()
                                 .toggleable(
                                     value = on,
                                     role = Role.Switch,
@@ -144,7 +136,7 @@ fun ServiceEntriesScreen(onBack: () -> Unit) {
                             ServiceIcon(e, box = 36.dp, corner = 12.dp, icon = 20.dp)
                             Spacer(Modifier.width(14.dp))
                             Text(e.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                            Switch(checked = on, onCheckedChange = null, enabled = on || !full)
+                            BnuSwitch(checked = on, onCheckedChange = null, enabled = on || !full)
                         }
                         if (i < entries.lastIndex) HorizontalDivider()
                     }

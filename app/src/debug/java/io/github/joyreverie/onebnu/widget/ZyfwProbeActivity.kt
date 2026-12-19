@@ -5,12 +5,10 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +22,7 @@ import io.github.joyreverie.onebnu.data.remote.ZyfwApi
 import io.github.joyreverie.onebnu.ui.theme.OneBnuTheme
 import java.io.File
 import java.util.Base64
+import androidx.compose.foundation.layout.fillMaxSize
 
 /**
  * 开发用：借应用自己保存的会话**直连**教务，按 `files/probe_urls.txt` 逐行抓取页面，
@@ -51,7 +50,7 @@ class ZyfwProbeActivity : ComponentActivity() {
         val listName = intent.getStringExtra("list") ?: "probe_urls.txt"
         setContent {
             OneBnuTheme {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                PreviewSurface {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
                         Text(log, style = MaterialTheme.typography.bodySmall)
                     }

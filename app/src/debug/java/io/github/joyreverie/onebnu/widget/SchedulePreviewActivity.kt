@@ -9,14 +9,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.getValue
@@ -35,6 +32,7 @@ import io.github.joyreverie.onebnu.data.model.PersonalEvent
 import io.github.joyreverie.onebnu.data.model.Schedule
 import io.github.joyreverie.onebnu.data.model.TeacherWeeks
 import io.github.joyreverie.onebnu.data.model.Term
+import io.github.joyreverie.onebnu.ui.components.BnuBottomSheet
 import io.github.joyreverie.onebnu.ui.event.EventEditorSheet
 import io.github.joyreverie.onebnu.ui.schedule.CourseDetail
 import io.github.joyreverie.onebnu.ui.schedule.SchedulePager
@@ -45,6 +43,7 @@ import io.github.joyreverie.onebnu.ui.theme.OneBnuTheme
 import io.github.joyreverie.onebnu.ui.theme.ProvideScreenInfo
 import java.time.LocalDate
 import kotlinx.coroutines.launch
+import io.github.joyreverie.onebnu.ui.glass.BnuScaffold
 
 /**
  * 开发用：不登录直接看课表网格在当前屏幕（含横屏）下的行高与缩放效果。
@@ -61,6 +60,7 @@ class SchedulePreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        applyPreviewLook(intent)
         val initialZoom = intent.getFloatExtra("zoom", 1f)
         val fixedNow = intent.getStringExtra("now")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
         val plain = intent.getBooleanExtra("plain", false)
@@ -78,6 +78,9 @@ class SchedulePreviewActivity : ComponentActivity() {
             termStart = LocalDate.of(2026, 9, 7),
             showOtherWeeks = others,
             events = listOf(
+                PersonalEvent("${PersonalEvent.EXAM_PREFIX}x", "科技论文写作 考试", LocalDate.of(2026, 9, 17), LocalTime.of(8, 0), LocalTime.of(10, 0), "教七 201", "座位 17"),
+                // 与周五 3-4 节的课撞在一起：考试默认露面，点切换条才看到那节课
+                PersonalEvent("${PersonalEvent.EXAM_PREFIX}y", "计算机视觉 考试", LocalDate.of(2026, 9, 18), LocalTime.of(10, 0), LocalTime.of(11, 40), "教八 406", "座位 32"),
                 PersonalEvent("e1", "体检", LocalDate.of(2026, 9, 18), LocalTime.of(8, 0), LocalTime.of(10, 0), "校医院", "带学生卡"),
                 // 一条长日程盖住周四 5-6、7-8、9-10 三节互不重叠的课：只分「日程」与「三节课」两层，点一次就切换
                 PersonalEvent("e2", "导师组会", LocalDate.of(2026, 9, 17), LocalTime.of(14, 0), LocalTime.of(19, 0), "生地楼 306"),
@@ -99,7 +102,7 @@ class SchedulePreviewActivity : ComponentActivity() {
         )
         setContent {
             OneBnuTheme {
-                ProvideScreenInfo(calculateWindowSizeClass(this)) {
+                ProvideScreenInfo(calculateWindowSizeClass(this)) { PreviewSurface {
                     var zoom by remember { mutableFloatStateOf(ScheduleLayout.clampZoom(initialZoom)) }
                     var editing by remember { mutableStateOf<PersonalEvent?>(null) }
                     var selected by remember {
@@ -113,22 +116,18 @@ class SchedulePreviewActivity : ComponentActivity() {
                     val scope = rememberCoroutineScope()
                     val week = pager.currentPage + 1
                     val clock = rememberMinuteClock(fixedNow)
-                    Scaffold(
-                        topBar = {
-                            TopAppBar(
-                                title = { Text("秋季学期 · 第 $week 周") },
-                                actions = {
-                                    if (!plain) {
-                                        io.github.joyreverie.onebnu.ui.schedule.ZoomBadge(zoom)
-                                        TextButton(onClick = {
-                                            scope.launch { pager.animateScrollToPage(14, animationSpec = tween(280)) }
-                                        }) { Text("跳 15 周") }
-                                        TextButton(onClick = {
-                                            scope.launch { pager.animateScrollToPage(1, animationSpec = tween(280)) }
-                                        }) { Text("回本周") }
-                                    }
-                                },
-                            )
+                    BnuScaffold(
+                        title = { Text("秋季学期 · 第 $week 周") },
+                        actions = if (plain) null else {
+                            {
+                                io.github.joyreverie.onebnu.ui.schedule.ZoomBadge(zoom)
+                                TextButton(onClick = {
+                                    scope.launch { pager.animateScrollToPage(14, animationSpec = tween(280)) }
+                                }) { Text("跳 15 周") }
+                                TextButton(onClick = {
+                                    scope.launch { pager.animateScrollToPage(1, animationSpec = tween(280)) }
+                                }) { Text("回本周") }
+                            }
                         },
                     ) { padding ->
                         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -148,14 +147,14 @@ class SchedulePreviewActivity : ComponentActivity() {
                         }
                     }
                     selected?.let { (course, session) ->
-                        ModalBottomSheet(onDismissRequest = { selected = null }, sheetState = rememberModalBottomSheetState()) {
+                        BnuBottomSheet(onDismissRequest = { selected = null }, sheetState = rememberModalBottomSheetState()) {
                             CourseDetail(course, session, week, state.currentWeek, state.periodTimes)
                         }
                     }
                     editing?.let { e ->
                         EventEditorSheet(initial = e, defaultDate = e.date, onDismiss = { editing = null }, onSave = { editing = null }, onDelete = { editing = null })
                     }
-                }
+                } }
             }
         }
     }

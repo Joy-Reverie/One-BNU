@@ -24,10 +24,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +35,7 @@ import io.github.joyreverie.onebnu.core.net.OneVpnSso
 import io.github.joyreverie.onebnu.ui.components.BnuCard
 import io.github.joyreverie.onebnu.ui.theme.LocalScreenInfo
 import io.github.joyreverie.onebnu.ui.theme.listPadding
+import io.github.joyreverie.onebnu.ui.glass.BnuScaffold
 
 /**
  * 学校课程中心的入口由 OneVPN 保护，方案、手册和大纲也会随学校发布实时变动。
@@ -78,17 +77,10 @@ fun CultivationPlanScreen(
     onBack: () -> Unit,
     onOpenOfficialPage: (title: String, url: String) -> Unit,
 ) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("培养方案") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回")
-                    }
-                },
-            )
-        },
+    BnuScaffold(
+        title = { Text("培养方案") },
+        onBack = onBack,
+        underTop = true,
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),

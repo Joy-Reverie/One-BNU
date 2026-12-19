@@ -27,11 +27,12 @@ class SettingsPreviewActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyPreviewLook(intent)
         val version = intent.getStringExtra("version") ?: BuildConfig.VERSION_NAME
         val startPage = intent.getStringExtra("page")
         setContent {
             OneBnuTheme {
-                ProvideScreenInfo(calculateWindowSizeClass(this)) {
+                ProvideScreenInfo(calculateWindowSizeClass(this)) { PreviewSurface {
                     var page by rememberSaveable { mutableStateOf(startPage) }
                     BackHandler(enabled = page != null) { page = null }
                     when (page) {
@@ -42,7 +43,7 @@ class SettingsPreviewActivity : ComponentActivity() {
                             currentVersion = version,
                         )
                     }
-                }
+                } }
             }
         }
     }

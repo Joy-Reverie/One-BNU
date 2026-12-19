@@ -71,7 +71,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -105,6 +104,7 @@ import io.github.joyreverie.onebnu.data.model.PeriodMapper
 import io.github.joyreverie.onebnu.data.model.PersonalEvent
 import io.github.joyreverie.onebnu.ui.Routes
 import io.github.joyreverie.onebnu.ui.components.BnuCard
+import io.github.joyreverie.onebnu.ui.components.BnuCompactButton
 import io.github.joyreverie.onebnu.ui.components.ErrorBox
 import io.github.joyreverie.onebnu.ui.components.ListSkeleton
 import io.github.joyreverie.onebnu.ui.components.SectionHeader
@@ -120,6 +120,12 @@ import io.github.joyreverie.onebnu.ui.theme.GlowBlob
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.launch
+import io.github.joyreverie.onebnu.ui.glass.LocalChrome
+import io.github.joyreverie.onebnu.ui.glass.glassRim
+import io.github.joyreverie.onebnu.ui.glass.glassTouch
+import io.github.joyreverie.onebnu.ui.glass.LocalGlass
+import io.github.joyreverie.onebnu.ui.glass.glassBead
+import io.github.joyreverie.onebnu.ui.glass.glassSheen
 
 /**
  * 首页「校园服务」里的一个入口。[key] 是稳定键：设置里的「校园服务」按它记哪些入口默认展示，
@@ -247,7 +253,9 @@ internal fun HomeContent(
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = HOME_LIST_BOTTOM),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            bottom = HOME_LIST_BOTTOM + LocalChrome.current.bottom,
+        ),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         // 状态栏下面留一点空，Hero 与下面的卡片吃同样的左右内边距
@@ -269,7 +277,8 @@ internal fun HomeContent(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             val summary = listOfNotNull(
                                 s.todayCourses.size.takeIf { it > 0 }?.let { "$it 节" },
-                                s.todayEvents.size.takeIf { it > 0 }?.let { "$it 日程" },
+                                s.todayEvents.count { it.isExam }.takeIf { it > 0 }?.let { "$it 考试" },
+                                s.todayEvents.count { !it.isExam }.takeIf { it > 0 }?.let { "$it 日程" },
                             ).joinToString(" · ")
                             if (summary.isNotBlank()) {
                                 Text(
@@ -278,10 +287,8 @@ internal fun HomeContent(
                                     color = MaterialTheme.colorScheme.outline,
                                 )
                             }
-                            TextButton(
-                                onClick = { editor = EditorTarget(null) },
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
-                            ) {
+                            if (summary.isNotBlank() && LocalGlass.current != null) Spacer(Modifier.width(8.dp))
+                            BnuCompactButton(onClick = { editor = EditorTarget(null) }) {
                                 Icon(Icons.Filled.Add, null, Modifier.size(16.dp))
                                 Spacer(Modifier.width(2.dp))
                                 Text("日程", style = MaterialTheme.typography.labelLarge)
@@ -364,7 +371,9 @@ private fun HeroCard(s: HomeUiState, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .shadowSoft(shape, elevation = 6.dp)
             .clip(shape)
-            .background(accents.heroGradient),
+            .background(accents.heroGradient)
+            .glassSheen()
+            .glassRim(Shape.cardLarge, strength = 0.7f),
     ) {
         // 光斑只做装饰，放进跟卡片一样大的层里，不能把卡片撑高
         Box(Modifier.matchParentSize()) {
@@ -409,6 +418,7 @@ private fun HeroCard(s: HomeUiState, modifier: Modifier = Modifier) {
 @Composable
 private fun HeroChip(text: String) {
     Surface(
+        modifier = Modifier.glassRim(999.dp, strength = 0.5f),
         color = Color.White.copy(alpha = 0.18f),
         shape = RoundedCornerShape(50),
     ) {
@@ -457,7 +467,8 @@ private fun timelineItems(s: HomeUiState): List<TimelineItem> {
             event = e,
         )
     }
-    return (courses + events).sortedBy { it.startAt }
+    // 同一时刻开始的，考试排在前面
+    return (courses + events).sortedWith(compareBy({ it.startAt }, { it.event?.isExam != true }))
 }
 
 /**
@@ -603,7 +614,7 @@ private fun TimelineRow(
                     Spacer(Modifier.width(8.dp))
                     Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(50)) {
                         Text(
-                            "日程",
+                            if (item.event.isExam) "考试" else "日程",
                             Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -688,7 +699,8 @@ private fun ServiceGrid(
     // 停下来和滑到底时一样，免得点了像没反应
     val requester = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
-    val below = with(LocalDensity.current) { HOME_LIST_BOTTOM.toPx() }
+    val bottomChrome = LocalChrome.current.bottom
+    val below = with(LocalDensity.current) { (HOME_LIST_BOTTOM + bottomChrome).toPx() }
     var revealing by remember { mutableStateOf(false) }
 
     BnuCard(
@@ -855,6 +867,7 @@ private fun EmptySlot(modifier: Modifier = Modifier) {
 private fun EntryTile(e: ServiceEntry, modifier: Modifier = Modifier, onClick: (() -> Unit)?) {
     Column(
         modifier
+            .glassTouch(1.07f, Shape.tile, enabled = onClick != null)
             .clip(RoundedCornerShape(Shape.tile))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(vertical = 6.dp),
@@ -882,11 +895,15 @@ internal fun ServiceIcon(
     icon: Dp = 23.dp,
 ) {
     val accents = LocalAccents.current
+    val color = accents.courseColors[entry.tint % accents.courseColors.size]
+    val glass = LocalGlass.current != null
     Box(
         Modifier
             .size(box)
-            .clip(RoundedCornerShape(corner))
-            .background(accents.courseColors[entry.tint % accents.courseColors.size]),
+            .then(
+                if (glass) Modifier.glassBead(color, accents.courseAccents[entry.tint % accents.courseAccents.size], corner)
+                else Modifier.clip(RoundedCornerShape(corner)).background(color),
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

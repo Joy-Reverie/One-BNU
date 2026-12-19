@@ -16,11 +16,12 @@ class CultivationPlanPreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        applyPreviewLook(intent)
         setContent {
             OneBnuTheme {
-                ProvideScreenInfo(calculateWindowSizeClass(this)) {
+                ProvideScreenInfo(calculateWindowSizeClass(this)) { PreviewSurface {
                     CultivationPlanScreen(onBack = { finish() }, onOpenOfficialPage = { _, _ -> })
-                }
+                } }
             }
         }
     }

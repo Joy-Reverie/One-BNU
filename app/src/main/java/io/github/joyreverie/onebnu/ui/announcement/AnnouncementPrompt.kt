@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Campaign
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -46,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.joyreverie.onebnu.core.store.AnnouncementStore
+import io.github.joyreverie.onebnu.ui.components.BnuAlertDialog
 import kotlinx.coroutines.delay
 
 internal data class AnnouncementItem(val number: String, val text: String, val important: Boolean = false)
@@ -133,7 +133,7 @@ fun AnnouncementPrompt() {
     }
 
     if (visible) {
-        AlertDialog(
+        BnuAlertDialog(
             onDismissRequest = { visible = false },
             icon = {
                 Surface(

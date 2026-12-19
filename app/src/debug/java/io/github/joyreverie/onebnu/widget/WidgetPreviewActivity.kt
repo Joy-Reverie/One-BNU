@@ -24,6 +24,7 @@ class WidgetPreviewActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyPreviewLook(intent)
         // --ez pin true：顺带试一下「添加到桌面」的系统确认框；--ez notify true：发一条测试通知
         if (intent.getBooleanExtra("pin", false)) TodayWidgetProvider.requestPin(this)
         if (intent.getBooleanExtra("notify", false)) io.github.joyreverie.onebnu.core.notify.ClassReminder.showTest(this)

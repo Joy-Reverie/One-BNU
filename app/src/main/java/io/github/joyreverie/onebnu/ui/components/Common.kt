@@ -23,12 +23,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,6 +56,9 @@ import java.time.LocalTime
 import java.text.DateFormat
 import java.util.Date
 import io.github.joyreverie.onebnu.data.repo.DataFreshness
+import io.github.joyreverie.onebnu.ui.glass.LocalGlass
+import io.github.joyreverie.onebnu.ui.glass.glassRim
+import io.github.joyreverie.onebnu.ui.glass.chromePadding
 
 /**
  * 应用统一的卡片：白面 + 极淡描边 + 很轻的投影。
@@ -72,6 +72,16 @@ fun BnuCard(
     color: Color = MaterialTheme.colorScheme.surface,
     content: @Composable () -> Unit,
 ) {
+    if (LocalGlass.current != null) {
+        // 半透明的面不能加投影（影子会从卡片里透出来发灰），层次靠高光边
+        Surface(
+            modifier = Modifier.glassRim(GLASS_CARD).clip(GlassCardShape).then(modifier),
+            color = color,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shape = GlassCardShape,
+        ) { content() }
+        return
+    }
     Surface(
         modifier = modifier
             .shadowSoft(shape)
@@ -81,6 +91,10 @@ fun BnuCard(
         shape = shape,
     ) { content() }
 }
+
+/** 玻璃风格的卡片圆角更大一点，与胶囊按钮、悬浮栏的弧度呼应。 */
+val GLASS_CARD = 22.dp
+private val GlassCardShape = RoundedCornerShape(GLASS_CARD)
 
 @Composable
 fun OfflineBanner(modifier: Modifier = Modifier) {
@@ -212,7 +226,7 @@ fun ListSkeleton(rows: Int = 4, modifier: Modifier = Modifier) {
 
 @Composable
 fun LoadingBox(text: String = "加载中…", modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.TopCenter) {
+    Box(modifier.fillMaxSize().chromePadding().padding(16.dp), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.fillMaxWidth()) {
             ListSkeleton(rows = 4)
             Spacer(Modifier.height(16.dp))
@@ -245,7 +259,7 @@ fun EmptyBox(text: String, hint: String? = null, modifier: Modifier = Modifier, 
         tint = MaterialTheme.colorScheme.primaryContainer,
         title = text,
         hint = hint,
-        action = onRetry?.let { { OutlinedButton(onClick = it) { Text("重新查询") } } },
+        action = onRetry?.let { { BnuOutlinedButton(onClick = it) { Text("重新查询") } } },
     )
 }
 
@@ -263,7 +277,7 @@ fun ErrorBox(message: String, modifier: Modifier = Modifier, onRetry: (() -> Uni
         tint = MaterialTheme.colorScheme.errorContainer,
         title = message,
         hint = null,
-        action = onRetry?.let { { Button(onClick = it) { Text("重试") } } },
+        action = onRetry?.let { { BnuButton(onClick = it) { Text("重试") } } },
     )
 }
 
@@ -384,7 +398,7 @@ fun TimePickerDialog(
 ) {
     var hour by remember { mutableIntStateOf(initial.hour) }
     var minute by remember { mutableIntStateOf(initial.minute) }
-    AlertDialog(
+    BnuAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {

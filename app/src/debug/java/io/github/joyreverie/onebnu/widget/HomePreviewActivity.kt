@@ -4,9 +4,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.collectAsState
@@ -41,6 +38,7 @@ class HomePreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        applyPreviewLook(intent)
         val mode = intent.getStringExtra("mode")
         val empty = mode == "empty"
         val single = mode == "one"
@@ -71,7 +69,7 @@ class HomePreviewActivity : ComponentActivity() {
                 ProvideScreenInfo(calculateWindowSizeClass(this)) {
                     var events by remember { mutableStateOf(initialEvents) }
                     val storedPinned by ServiceLocator.settings.pinnedServiceEntriesFlow.collectAsState()
-                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    PreviewSurface {
                         HomeContent(
                             s = HomeUiState(
                                 loading = false,

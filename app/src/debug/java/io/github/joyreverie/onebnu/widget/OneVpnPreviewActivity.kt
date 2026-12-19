@@ -20,6 +20,7 @@ class OneVpnPreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        applyPreviewLook(intent)
         setContent {
             OneBnuTheme {
                 ProvideScreenInfo(calculateWindowSizeClass(this)) {

@@ -18,19 +18,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -58,6 +53,7 @@ import io.github.joyreverie.onebnu.data.model.LedgerEntry
 import io.github.joyreverie.onebnu.data.model.Schedule
 import io.github.joyreverie.onebnu.data.model.TermLedger
 import io.github.joyreverie.onebnu.data.repo.AcademicRepository.Outcome
+import io.github.joyreverie.onebnu.ui.components.BnuAlertDialog
 import io.github.joyreverie.onebnu.ui.components.BnuCard
 import io.github.joyreverie.onebnu.ui.components.EmptyBox
 import io.github.joyreverie.onebnu.ui.components.ErrorBox
@@ -70,6 +66,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.Locale
+import io.github.joyreverie.onebnu.ui.glass.BnuScaffold
+import io.github.joyreverie.onebnu.ui.glass.chromePadding
+import io.github.joyreverie.onebnu.ui.components.BnuRefreshAction
 
 data class CreditsUiState(
     val loading: Boolean = true,
@@ -159,18 +158,13 @@ class CreditsViewModel : ViewModel() {
 @Composable
 fun CreditsScreen(onBack: () -> Unit, vm: CreditsViewModel = viewModel()) {
     val s by vm.state.collectAsState()
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("学分核算") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
-                },
-                actions = {
-                    IconButton(onClick = { vm.load(forceRefresh = true) }) { Icon(Icons.Filled.Refresh, "刷新") }
-                },
-            )
+    BnuScaffold(
+        title = { Text("学分核算") },
+        onBack = onBack,
+        actions = {
+            BnuRefreshAction("刷新", onClick = { vm.load(forceRefresh = true) })
         },
+        underTop = true,
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             CreditsContent(s, onRetry = { vm.load(forceRefresh = true) }, onSetCategory = { code, c -> vm.setCategory(code, c) })
@@ -187,7 +181,7 @@ internal fun CreditsContent(
 ) {
     var editing by remember { mutableStateOf<LedgerEntry?>(null) }
     when {
-        s.loading -> Column(Modifier.padding(16.dp)) { ListSkeleton(rows = 4) }
+        s.loading -> Column(Modifier.chromePadding().padding(16.dp)) { ListSkeleton(rows = 4) }
         s.error != null -> ErrorBox(s.error, onRetry = onRetry)
         s.ledger == null -> EmptyBox(s.emptyReason ?: "还没有选课记录", onRetry = onRetry)
         else -> LazyColumn(
@@ -368,7 +362,7 @@ private fun CategoryTag(c: CourseCategory, inferred: Boolean) {
 
 @Composable
 private fun CategoryDialog(entry: LedgerEntry, onDismiss: () -> Unit, onPick: (CourseCategory?) -> Unit) {
-    AlertDialog(
+    BnuAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(entry.course.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {

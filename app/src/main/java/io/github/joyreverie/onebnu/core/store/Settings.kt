@@ -115,6 +115,18 @@ class Settings(
     /** 以流的形式暴露：设置里一切换，课表页立即跟着变。 */
     val showOtherWeeksFlow: StateFlow<Boolean> get() = _showOtherWeeks
 
+    private val _examsInSchedule = MutableStateFlow(prefs.getBoolean(KEY_EXAMS_IN_SCHEDULE, false))
+
+    /** 考试自动加入课程表：课表、首页、小组件与日程提醒都会带上考试。默认关。 */
+    var examsInSchedule: Boolean
+        get() = _examsInSchedule.value
+        set(value) {
+            prefs.edit().putBoolean(KEY_EXAMS_IN_SCHEDULE, value).apply()
+            _examsInSchedule.value = value
+        }
+
+    val examsInScheduleFlow: StateFlow<Boolean> get() = _examsInSchedule
+
     private val _pinnedServiceEntries =
         MutableStateFlow(prefs.getStringSet(KEY_PINNED_SERVICE_ENTRIES, null)?.toSet())
 
@@ -212,6 +224,7 @@ class Settings(
         private const val KEY_LOCK = "require_unlock"
         private const val KEY_SCHEDULE_ZOOM = "schedule_zoom"
         private const val KEY_CLASSROOM_LAST_BUILDING = "classroom_last_building"
+        private const val KEY_EXAMS_IN_SCHEDULE = "schedule_include_exams"
         private const val KEY_SHOW_OTHER_WEEKS = "schedule_show_other_weeks"
         private const val KEY_PINNED_SERVICE_ENTRIES = "home_pinned_service_entries"
         private const val KEY_REMIND_CLASSES = "remind_classes"

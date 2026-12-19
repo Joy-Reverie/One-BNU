@@ -68,6 +68,8 @@ class AcademicRepository(
     private val offlineCache: OfflineCache? = null,
     private val useOfficialCalendar: Boolean = true,
     private val campus: Campus = Campus.BEIJING,
+    /** 某一轮考试查到了结果（含空）；课表里的考试据此更新。 */
+    private val onExams: (round: String, exams: List<Exam>) -> Unit = { _, _ -> },
 ) {
 
     /**
@@ -365,7 +367,17 @@ class AcademicRepository(
         shouldCache = { it.isNotEmpty() },
         forceRefresh = forceRefresh,
     ).let { o ->
+        if (o is Outcome.Ok) onExams(round, o.data)
         if (o is Outcome.Ok && o.data.isEmpty()) Outcome.Empty("该轮次下没有你的考试安排", o.freshness) else o
+    }
+
+    /** 把每一轮考试都查一遍：有快照用快照，没有的向教务要。结果经 [onExams] 交出去。 */
+    fun syncExamsInBackground() {
+        examSync?.cancel()
+        examSync = prefetchScope.launch {
+            val rounds = (quietly { examRounds() } as? Outcome.Ok)?.data.orEmpty()
+            rounds.forEach { quietly { exams(it.code) } }
+        }
     }
 
     /** 当前登录入口对应的教务校区，用于查该校区的教室课表。 */
@@ -421,6 +433,7 @@ class AcademicRepository(
     private val prefetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var prefetchJob: Job? = null
     private var prefetchDone = false
+    private var examSync: Job? = null
 
     /**
      * 登录成功后在后台预热基本数据。一次会话只跑一遍，且不随界面重建而取消或重跑：
@@ -439,6 +452,8 @@ class AcademicRepository(
     @Synchronized
     fun resetPrefetch() {
         prefetchJob?.cancel()
+        // 还在路上的上一个账号的考试不能写进来
+        examSync?.cancel()
         prefetchJob = null
         prefetchDone = false
     }

@@ -30,6 +30,22 @@ class ColorThemeTest {
         }
     }
 
+    /** 玻璃风格的英雄卡顶端叠了一层白色反光，算对比度时要把它算进去。 */
+    @Test
+    fun `玻璃风格的英雄渐变叠上反光后仍撑得住白字`() {
+        for (theme in ColorTheme.entries) {
+            for (dark in listOf(false, true)) {
+                for (color in theme.glassHero(dark)) {
+                    val seen = ColorTheme.mix(color, 0xFFFFFFFF.toInt(), ColorTheme.GLASS_SHEEN)
+                    assertTrue(
+                        "${theme.label}（${if (dark) "深色" else "浅色"}）${"%.2f".format(ColorTheme.contrastWithWhite(seen))}:1",
+                        ColorTheme.contrastWithWhite(seen) >= ColorTheme.WHITE_TEXT_MIN_CONTRAST,
+                    )
+                }
+            }
+        }
+    }
+
     @Test
     fun `已经够暗的颜色不会被继续压暗`() {
         val dark = 0xFF10254A.toInt()

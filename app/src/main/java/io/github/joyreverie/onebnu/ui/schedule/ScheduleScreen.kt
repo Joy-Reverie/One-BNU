@@ -1,5 +1,7 @@
 package io.github.joyreverie.onebnu.ui.schedule
 
+import io.github.joyreverie.onebnu.ui.components.BnuBottomSheet
+import io.github.joyreverie.onebnu.ui.components.BnuDropdownMenu
 import io.github.joyreverie.onebnu.ui.components.RollingNumber
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.animation.AnimatedVisibility
@@ -42,18 +44,14 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Divider
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -111,6 +109,16 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import io.github.joyreverie.onebnu.ui.glass.BnuScaffold
+import io.github.joyreverie.onebnu.ui.glass.LocalChrome
+import io.github.joyreverie.onebnu.ui.glass.LocalGlass
+import io.github.joyreverie.onebnu.ui.glass.glassRim
+import io.github.joyreverie.onebnu.ui.theme.faintSurface
+import io.github.joyreverie.onebnu.ui.glass.glassTouch
+import io.github.joyreverie.onebnu.ui.glass.rememberWater
+import io.github.joyreverie.onebnu.ui.glass.water
+import io.github.joyreverie.onebnu.ui.glass.waterTouch
+import io.github.joyreverie.onebnu.ui.theme.faintLine
 
 private const val PERIODS = ScheduleLayout.PERIODS
 private val DAY_LABELS = listOf("一", "二", "三", "四", "五", "六", "日")
@@ -169,68 +177,65 @@ fun ScheduleScreen(vm: ScheduleViewModel = viewModel()) {
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    SemesterPicker(
-                        title = "当前学期",
-                        value = s.term?.name ?: "课表",
-                        options = termOptions,
-                        selectedKey = s.term?.code,
-                        modifier = Modifier.widthIn(max = 260.dp),
-                        compact = true,
-                        onSelect = { option ->
-                            s.terms.firstOrNull { it.code == option.key }?.let(vm::selectTerm)
-                        },
-                    )
-                },
-                actions = {
-                    AnimatedVisibility(visible = zoomHint, enter = fadeIn(), exit = fadeOut()) {
-                        ZoomBadge(zoom)
-                    }
-                    IconButton(onClick = { adding = true }) {
-                        Icon(Icons.Filled.Add, "添加日程")
-                    }
-                    // 离开本周时给一个看得见的回程入口，不必再去翻菜单
-                    AnimatedVisibility(
-                        visible = s.currentWeek != null && !s.isCurrentWeek,
-                        enter = fadeIn(),
-                        exit = fadeOut(),
-                    ) {
-                        TodayWeekButton { s.currentWeek?.let(::goToWeek) }
-                    }
-                    IconButton(onClick = { goToWeek(s.week - 1) }, enabled = s.week > 1) {
-                        Icon(Icons.Filled.ChevronLeft, "上一周")
-                    }
-                    Box {
-                        // 点周次即可挑周；本周单列一项，一步回到当前
-                        TextButton(
-                            onClick = { weekMenu = true },
-                            modifier = Modifier.widthIn(min = 72.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp),
-                        ) {
-                            // 切周时周次数字上下滚动，方向与翻页一致
-                            val weight = if (s.isCurrentWeek) FontWeight.Bold else FontWeight.Normal
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("第 ", maxLines = 1, softWrap = false, fontWeight = weight)
-                                RollingNumber(s.week, style = LocalTextStyle.current.copy(fontWeight = weight))
-                                Text(" 周", maxLines = 1, softWrap = false, fontWeight = weight)
-                            }
-                        }
-                        WeekMenu(
-                            expanded = weekMenu,
-                            state = s,
-                            onDismiss = { weekMenu = false },
-                            onPick = { weekMenu = false; goToWeek(it) },
-                        )
-                    }
-                    IconButton(onClick = { goToWeek(s.week + 1) }, enabled = s.week < s.maxWeek) {
-                        Icon(Icons.Filled.ChevronRight, "下一周")
-                    }
+    BnuScaffold(
+        title = {
+            SemesterPicker(
+                title = "当前学期",
+                value = s.term?.name ?: "课表",
+                options = termOptions,
+                selectedKey = s.term?.code,
+                modifier = Modifier.widthIn(max = 260.dp),
+                compact = true,
+                onSelect = { option ->
+                    s.terms.firstOrNull { it.code == option.key }?.let(vm::selectTerm)
                 },
             )
         },
+        actions = {
+            AnimatedVisibility(visible = zoomHint, enter = fadeIn(), exit = fadeOut()) {
+                ZoomBadge(zoom)
+            }
+            IconButton(onClick = { adding = true }) {
+                Icon(Icons.Filled.Add, "添加日程")
+            }
+            // 离开本周时给一个看得见的回程入口，不必再去翻菜单
+            AnimatedVisibility(
+                visible = s.currentWeek != null && !s.isCurrentWeek,
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
+                TodayWeekButton { s.currentWeek?.let(::goToWeek) }
+            }
+            IconButton(onClick = { goToWeek(s.week - 1) }, enabled = s.week > 1) {
+                Icon(Icons.Filled.ChevronLeft, "上一周")
+            }
+            Box {
+                // 点周次即可挑周；本周单列一项，一步回到当前
+                TextButton(
+                    onClick = { weekMenu = true },
+                    modifier = Modifier.widthIn(min = 72.dp),
+                    contentPadding = PaddingValues(horizontal = 4.dp),
+                ) {
+                    // 切周时周次数字上下滚动，方向与翻页一致
+                    val weight = if (s.isCurrentWeek) FontWeight.Bold else FontWeight.Normal
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("第 ", maxLines = 1, softWrap = false, fontWeight = weight)
+                        RollingNumber(s.week, style = LocalTextStyle.current.copy(fontWeight = weight))
+                        Text(" 周", maxLines = 1, softWrap = false, fontWeight = weight)
+                    }
+                }
+                WeekMenu(
+                    expanded = weekMenu,
+                    state = s,
+                    onDismiss = { weekMenu = false },
+                    onPick = { weekMenu = false; goToWeek(it) },
+                )
+            }
+            IconButton(onClick = { goToWeek(s.week + 1) }, enabled = s.week < s.maxWeek) {
+                Icon(Icons.Filled.ChevronRight, "下一周")
+            }
+        },
+        underBottom = true,
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             Column(Modifier.fillMaxSize()) {
@@ -274,7 +279,7 @@ fun ScheduleScreen(vm: ScheduleViewModel = viewModel()) {
 
     selected?.let { slot ->
         val sheet = rememberModalBottomSheetState()
-        ModalBottomSheet(onDismissRequest = { selected = null }, sheetState = sheet) {
+        BnuBottomSheet(onDismissRequest = { selected = null }, sheetState = sheet) {
             CourseDetail(slot.course, slot.session, slot.week, s.currentWeek, s.periodTimes)
         }
     }
@@ -323,7 +328,7 @@ private fun WeekMenu(
     onDismiss: () -> Unit,
     onPick: (Int) -> Unit,
 ) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+    BnuDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         state.currentWeek?.let { cur ->
             DropdownMenuItem(
                 text = { Text("回到本周（第 $cur 周）", fontWeight = FontWeight.SemiBold) },
@@ -417,6 +422,8 @@ private fun GridFrame(
     val screen = LocalScreenInfo.current
     val density = LocalDensity.current
     val scroll = rememberScrollState()
+    // 玻璃风格：格子像沉在水里，轻点一下荡开一圈；滚动、翻页和静置时水面是平的，不影响看课
+    val water = rememberWater()
 
     // 随屏幕尺寸调整：大屏放大；横屏宽度富余、高度紧张，行高按一天 12 节尽量落进一屏来算；
     // 再乘上用户双指缩放的倍数
@@ -440,16 +447,18 @@ private fun GridFrame(
                 gutter = gutter,
                 modifier = Modifier.onSizeChanged { headerPx = it.height },
             )
-            Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+            Divider(color = MaterialTheme.colorScheme.faintLine(0.4f))
 
             // ---- 课程网格（仅这部分滚动，表头保持可见）----
             Row(
                 Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .then(if (LocalGlass.current != null) Modifier.waterTouch(water, trail = false) else Modifier)
+                    .water(water, always = false)
                     .verticalScroll(scroll)
                     .pinchToZoom(onZoom, onZoomEnd)
-                    .padding(horizontal = 2.dp),
+                    .padding(start = 2.dp, end = 2.dp, bottom = LocalChrome.current.bottom),
             ) {
                 PeriodGutter(
                     periodTimes = state.periodTimes,
@@ -649,12 +658,11 @@ internal fun DayColumns(
                             Column { repeat(group.span) { EmptyCell(rowHeight) } }
                             group.clusters.forEachIndexed { clusterIndex, items ->
                                 // 时间上重叠的一簇不并排挤成细条：分成互不重叠的几层，一次显示一层，底部的切换条点一下换下一层。
-                                // 一条长日程盖住几节互不重叠的课时只有两层：日程一层、那几节课一层。有本周课的层排在前面、默认显示
+                                // 一条长日程盖住几节互不重叠的课时只有两层：日程一层、那几节课一层。
+                                // 有考试的层排最前、默认显示，其次是有本周课的层
                                 // 不能 remember：groupColumn 每次重组都造新的格子对象，缓存住的旧层和这一轮的 items
                                 // 内容相等却不是同一个对象，下面按对象判「另一节课」时会把自己当成冲突对象。分层本身很便宜
-                                val layers = ScheduleLayout.layers(items).sortedByDescending { layer ->
-                                    layer.any { it.isThisWeekCourse() }
-                                }
+                                val layers = ScheduleLayout.layers(items).sortedByDescending { layer -> layer.maxOf { it.priority() } }
                                 val key = "${s.week}:$day:${group.start}:$clusterIndex"
                                 val shownIndex = (shown[key] ?: 0).mod(layers.size)
                                 val inset = if (layers.size > 1) OVERLAP_STRIP else 0.dp
@@ -691,6 +699,7 @@ internal fun DayColumns(
                                                 subSize = subSize,
                                                 bottomInset = inset,
                                                 modifier = Modifier
+                                                    .glassTouch(1.05f, CELL_RADIUS)
                                                     .fillMaxSize()
                                                     .clickable { onClick(p.course, p.session) },
                                             )
@@ -700,6 +709,7 @@ internal fun DayColumns(
                                                 subSize = subSize,
                                                 bottomInset = inset,
                                                 modifier = Modifier
+                                                    .glassTouch(1.05f, CELL_RADIUS)
                                                     .fillMaxSize()
                                                     .clickable { onEventClick(p.event) },
                                             )
@@ -819,7 +829,7 @@ private fun EmptyCell(rowHeight: Dp) {
             Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.35f)),
+                .background(MaterialTheme.colorScheme.faintSurface(0.35f)),
         )
     }
 }
@@ -827,6 +837,13 @@ private fun EmptyCell(rowHeight: Dp) {
 /** 本周真上的一节课（不是日程，也不是洗淡显示的非本周课）。 */
 private fun ScheduleLayout.GridItem<GridPayload>.isThisWeekCourse(): Boolean =
     (payload as? GridPayload.CourseSlot)?.otherWeek == false
+
+/** 几样东西撞在同一时段时谁先露面：考试 > 本周的课 > 日程与非本周的课。 */
+private fun ScheduleLayout.GridItem<GridPayload>.priority(): Int = when {
+    (payload as? GridPayload.Event)?.event?.isExam == true -> 2
+    isThisWeekCourse() -> 1
+    else -> 0
+}
 
 /** 重叠格子底部的切换条：写着「第几层 / 共几层」，点它换下一层显示。 */
 @Composable
@@ -883,14 +900,22 @@ private fun EventCell(
     subSize: TextUnit = 9.sp,
     bottomInset: Dp = 0.dp,
 ) {
+    // 考试用警示色，在一片课程里最先看到
+    val colors = MaterialTheme.colorScheme
+    val accent = if (event.isExam) colors.error else colors.tertiary
+    val ink = if (event.isExam) colors.onErrorContainer else colors.onTertiaryContainer
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.tertiaryContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)),
+        color = when {
+            !event.isExam -> colors.tertiaryContainer
+            LocalDarkTheme.current -> colors.errorContainer.copy(alpha = 0.62f)
+            else -> colors.errorContainer
+        },
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.55f)),
     ) {
         Row(Modifier.fillMaxSize()) {
-            Box(Modifier.width(3.dp).fillMaxHeight().background(MaterialTheme.colorScheme.tertiary))
+            Box(Modifier.width(3.dp).fillMaxHeight().background(accent))
             BoxWithConstraints(
                 Modifier.fillMaxSize().padding(start = 5.dp, end = 5.dp, top = 4.dp, bottom = 4.dp + bottomInset),
             ) {
@@ -915,7 +940,7 @@ private fun EventCell(
                         maxLines = titleLines,
                         overflow = TextOverflow.Ellipsis,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        color = ink,
                     )
                     if (showTime) {
                         Spacer(Modifier.height(GAP))
@@ -924,7 +949,7 @@ private fun EventCell(
                             fontSize = subSize,
                             lineHeight = subSize * LINE_SPACING,
                             maxLines = 1,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f),
+                            color = ink.copy(alpha = 0.8f),
                         )
                     }
                     if (showLocation) {
@@ -934,7 +959,7 @@ private fun EventCell(
                             lineHeight = subSize * LINE_SPACING,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f),
+                            color = ink.copy(alpha = 0.8f),
                         )
                     }
                 }
@@ -970,10 +995,14 @@ private fun CourseCell(
         modifier = if (otherWeek) {
             modifier.dashedOutline(MaterialTheme.colorScheme.outline.copy(alpha = OTHER_WEEK_OUTLINE_ALPHA), CELL_RADIUS)
         } else {
-            modifier
+            modifier.glassRim(CELL_RADIUS, strength = 0.7f)
         },
         shape = RoundedCornerShape(CELL_RADIUS),
-        color = if (otherWeek) fill.copy(alpha = OTHER_WEEK_FILL_ALPHA) else fill,
+        color = when {
+            otherWeek -> fill.copy(alpha = OTHER_WEEK_FILL_ALPHA)
+            LocalGlass.current != null -> fill.copy(alpha = 0.78f)
+            else -> fill
+        },
         border = if (conflicting) BorderStroke(1.5.dp, MaterialTheme.colorScheme.error) else null,
     ) {
         Box(Modifier.fillMaxSize()) {

@@ -37,8 +37,6 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Checkbox
@@ -80,6 +78,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.joyreverie.onebnu.R
 import io.github.joyreverie.onebnu.core.di.ServiceLocator
 import io.github.joyreverie.onebnu.core.store.Campus
+import io.github.joyreverie.onebnu.ui.components.BnuAlertDialog
 import io.github.joyreverie.onebnu.ui.theme.LocalAccents
 import io.github.joyreverie.onebnu.ui.theme.LocalScreenInfo
 import io.github.joyreverie.onebnu.ui.theme.Shape
@@ -89,6 +88,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import io.github.joyreverie.onebnu.ui.theme.GlowBlob
 import io.github.joyreverie.onebnu.ui.update.ManualUpdateLink
+import io.github.joyreverie.onebnu.ui.components.BnuButton
+import io.github.joyreverie.onebnu.ui.glass.LocalGlass
+import io.github.joyreverie.onebnu.ui.glass.glassRim
 
 @Composable
 fun LoginScreen(
@@ -98,6 +100,7 @@ fun LoginScreen(
 ) {
     val state by vm.state.collectAsState()
     val screen = LocalScreenInfo.current
+    val glass = LocalGlass.current != null
 
     // 登录成功先让按钮打完勾，再进首页
     var succeeded by remember { mutableStateOf(false) }
@@ -113,7 +116,8 @@ fun LoginScreen(
     LaunchedEffect(Unit) { vm.autoLogin(finish) }
 
     Box(Modifier.fillMaxSize()) {
-        AuroraBackground()
+        // 玻璃风格的应用背景本身就是柔光，不再叠一层
+        if (!glass) AuroraBackground()
 
         val content: @Composable () -> Unit = {
             LoginCard(state, vm, finish, succeeded, Modifier.widthIn(max = 400.dp))
@@ -256,12 +260,13 @@ private fun LoginCard(
         )
     }
 
+    val glass = LocalGlass.current != null
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().glassRim(Shape.cardLarge),
         shape = RoundedCornerShape(Shape.cardLarge),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-        border = androidx.compose.foundation.BorderStroke(1.dp, LocalAccents.current.hairline),
-        shadowElevation = 10.dp,
+        color = if (glass) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        border = if (glass) null else androidx.compose.foundation.BorderStroke(1.dp, LocalAccents.current.hairline),
+        shadowElevation = if (glass) 0.dp else 10.dp,
     ) {
         Column(Modifier.padding(22.dp)) {
             Text("登录", style = MaterialTheme.typography.titleLarge)
@@ -432,7 +437,7 @@ private fun SecondAuthDialog(
     onSubmit: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    BnuAlertDialog(
         onDismissRequest = { if (!state.submitting && !state.sending) onDismiss() },
         title = { Text("短信验证") },
         text = {
@@ -459,7 +464,7 @@ private fun SecondAuthDialog(
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(10.dp))
-                    Button(
+                    BnuButton(
                         onClick = onSend,
                         enabled = state.canSend,
                         shape = RoundedCornerShape(Shape.field),
@@ -493,7 +498,7 @@ private fun SecondAuthDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onSubmit, enabled = state.canSubmit) {
+            BnuButton(onClick = onSubmit, enabled = state.canSubmit) {
                 if (state.submitting) {
                     CircularProgressIndicator(
                         Modifier.size(16.dp),

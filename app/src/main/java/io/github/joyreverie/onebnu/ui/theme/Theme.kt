@@ -15,10 +15,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -29,6 +32,11 @@ import io.github.joyreverie.onebnu.core.di.ServiceLocator
 import io.github.joyreverie.onebnu.core.store.ThemeMode
 import io.github.joyreverie.onebnu.core.store.ColorTheme
 import io.github.joyreverie.onebnu.core.store.ThemePalette
+import io.github.joyreverie.onebnu.core.store.VisualStyle
+import io.github.joyreverie.onebnu.ui.glass.Ambient
+import io.github.joyreverie.onebnu.ui.glass.GlassStyle
+import io.github.joyreverie.onebnu.ui.glass.GlassTier
+import io.github.joyreverie.onebnu.ui.glass.LocalGlass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.CircleShape
@@ -299,6 +307,105 @@ private val DarkAccents = BnuAccents(
 
 val LocalAccents = staticCompositionLocalOf { LightAccents }
 
+// ---- 液态玻璃 ----
+
+/**
+ * 玻璃风格的配色：在所选色系上改「面」，不改主色与文字色。
+ *
+ * [ColorScheme.surface] 变成半透明，卡片、列表行这些直接用它的地方自然就透出背景；
+ * 弹窗、菜单、底部弹层在别的窗口里，不能靠半透明，由 [io.github.joyreverie.onebnu.ui.glass.glassPanel] 自己垫背景；
+ * 各档 surfaceContainer 仍是实色。
+ */
+private fun ColorScheme.toGlass(theme: ColorTheme, dark: Boolean): ColorScheme {
+    val primary = argb(theme.glow())
+    return if (dark) {
+        val base = lerp(Color(0xFF0A0D13), primary, 0.05f)
+        copy(
+            primaryContainer = lerp(Color(0xFF141A24), primary, 0.34f),
+            secondaryContainer = lerp(Color(0xFF1A202B), primary, 0.24f),
+            background = base,
+            surface = Color.White.copy(alpha = 0.085f),
+            surfaceVariant = lerp(Color(0xFF2B323E), primary, 0.08f),
+            surfaceContainerLowest = lerp(base, Color.White, 0.04f),
+            surfaceContainerLow = lerp(base, Color.White, 0.07f),
+            surfaceContainer = lerp(base, Color.White, 0.10f),
+            surfaceContainerHigh = lerp(base, Color.White, 0.12f),
+            surfaceContainerHighest = lerp(base, Color.White, 0.16f),
+            // 半透明卡片的实际底色比经典风格亮一点，次要文字跟着提亮才保得住对比度
+            outline = Color(0xFF9DA4B2),
+            outlineVariant = Color.White.copy(alpha = 0.16f),
+        )
+    } else {
+        val base = lerp(Color.White, primary, 0.075f)
+        copy(
+            primaryContainer = lerp(Color.White, primary, 0.26f),
+            secondaryContainer = lerp(Color.White, primary, 0.17f),
+            background = base,
+            surface = Color.White.copy(alpha = 0.62f),
+            surfaceVariant = lerp(Color(0xFFE4E9F3), primary, 0.05f),
+            surfaceContainerLowest = Color.White,
+            surfaceContainerLow = lerp(Color.White, primary, 0.035f),
+            surfaceContainer = lerp(Color.White, primary, 0.025f),
+            surfaceContainerHigh = lerp(Color.White, primary, 0.035f),
+            surfaceContainerHighest = lerp(Color.White, primary, 0.09f),
+            outline = Color(0xFF626977),
+            outlineVariant = this.primary.copy(alpha = 0.14f),
+        )
+    }
+}
+
+/** 浮在别的内容上面、必须不透明的面（菜单、全屏弹窗）：经典风格就是卡片面，玻璃风格的卡片面是半透明的，换成实色。 */
+val ColorScheme.popup: Color get() = if (surface.alpha < 1f) surfaceContainer else surface
+
+/**
+ * 比卡片再淡一档的面。[classic] 是经典风格下的不透明度；玻璃风格的卡片面自己就是半透明的，
+ * 直接改 alpha 会把它变回一块灰板，要在原有透明度上再打折。
+ */
+fun ColorScheme.faintSurface(classic: Float): Color =
+    if (surface.alpha < 1f) surface.copy(alpha = surface.alpha * 0.56f) else surface.copy(alpha = classic)
+
+/** 比 [ColorScheme.outlineVariant] 更淡的分隔线，[classic] 是经典风格下的不透明度；玻璃风格的线本来就是半透明的，原样用。 */
+fun ColorScheme.faintLine(classic: Float): Color =
+    if (outlineVariant.alpha < 1f) outlineVariant else outlineVariant.copy(alpha = classic)
+
+private fun BnuAccents.toGlass(theme: ColorTheme, dark: Boolean): BnuAccents = copy(
+    heroGradient = Brush.linearGradient(theme.glassHero(dark).map(::argb)),
+    raised = Color.White.copy(alpha = if (dark) 0.07f else 0.50f),
+    hairline = if (dark) Color.White.copy(alpha = 0.12f) else Color(0x10203050),
+)
+
+private fun glassStyle(theme: ColorTheme, palette: ThemePalette, dark: Boolean, tier: GlassTier, base: Color): GlassStyle {
+    val a = argb(theme.glow())
+    val ink = argb(palette.primary)
+    val c = Color(0xFFFFC27A)
+    // 同色系里偏冷、偏紫各取一点，光晕之间才有色相差，不会是一片单色雾
+    val cool = lerp(a, Color(0xFF5CC8FF), 0.60f)
+    val violet = lerp(a, Color(0xFFA493FF), 0.60f)
+    val k = if (dark) 0.48f else 1f
+    return GlassStyle(
+        tier = tier,
+        dark = dark,
+        glow = a,
+        ambient = Ambient(
+            base,
+            listOf(
+                Ambient.Spot(a, 0.46f * k, cx = 0.02f, cy = 0.02f, radius = 0.95f),
+                Ambient.Spot(cool, 0.44f * k, cx = 1.02f, cy = 0.24f, radius = 0.85f),
+                Ambient.Spot(violet, 0.36f * k, cx = -0.05f, cy = 0.60f, radius = 0.80f),
+                Ambient.Spot(c, 0.20f * k, cx = 0.95f, cy = 0.72f, radius = 0.70f),
+                Ambient.Spot(lerp(a, cool, 0.4f), 0.40f * k, cx = 0.35f, cy = 1.04f, radius = 0.90f),
+            ),
+        ),
+        tint = if (dark) lerp(Color(0xFF1C2330), ink, 0.08f).copy(alpha = 0.50f) else Color.White.copy(alpha = 0.46f),
+        solidTint = if (dark) lerp(Color(0xFF1C2330), ink, 0.08f).copy(alpha = 0.95f) else Color.White.copy(alpha = 0.92f),
+        rimBright = Color.White.copy(alpha = if (dark) 0.38f else 0.95f),
+        rimDim = Color.White.copy(alpha = if (dark) 0.07f else 0.38f),
+        rimReturn = Color.White.copy(alpha = if (dark) 0.20f else 0.80f),
+        edge = if (dark) Color.Black.copy(alpha = 0.30f) else lerp(ink, Color.Black, 0.20f).copy(alpha = 0.16f),
+        shadow = if (dark) Color.Black.copy(alpha = 0.55f) else lerp(ink, Color.Black, 0.15f).copy(alpha = 0.34f),
+    )
+}
+
 /** 统一的圆角与间距刻度，避免各页面各写各的。 */
 object Shape {
     val card = 18.dp
@@ -343,6 +450,9 @@ fun resolveDarkTheme(): Boolean {
     }
 }
 
+/** 一套算好的外观；[glass] 为 null 就是经典风格。 */
+private class Look(val colors: ColorScheme, val accents: BnuAccents, val glass: GlassStyle?)
+
 @Composable
 fun OneBnuTheme(
     darkTheme: Boolean = resolveDarkTheme(),
@@ -351,10 +461,24 @@ fun OneBnuTheme(
     val appearance = runCatching { ServiceLocator.appearance }.getOrNull()
     val themeFlow = appearance?.colorThemeFlow ?: flowOf(ColorTheme.INDIGO)
     val colorTheme by themeFlow.collectAsState(initial = ColorTheme.INDIGO)
-    val palette = colorTheme.palette(darkTheme)
-    val colors = palette.toColorScheme(darkTheme)
-    val accents = palette.toAccents()
+    val styleFlow = appearance?.visualStyle ?: flowOf(VisualStyle.CLASSIC)
+    val visualStyle by styleFlow.collectAsState(initial = appearance?.visualStyle?.value ?: VisualStyle.CLASSIC)
     val view = LocalView.current
+    val context = LocalContext.current
+    // 色板、渐变与光晕位图都跟着这几样走；记住它们，主题重组时不必全部重建
+    val look = remember(colorTheme, darkTheme, visualStyle) {
+        val palette = colorTheme.palette(darkTheme)
+        val colors = palette.toColorScheme(darkTheme)
+        val accents = palette.toAccents()
+        if (visualStyle == VisualStyle.LIQUID_GLASS) {
+            val glassColors = colors.toGlass(colorTheme, darkTheme)
+            val glass = glassStyle(colorTheme, palette, darkTheme, GlassTier.of(context), glassColors.background)
+            Look(glassColors, accents.toGlass(colorTheme, darkTheme), glass)
+        } else {
+            Look(colors, accents, null)
+        }
+    }
+    val colors = look.colors
     if (!view.isInEditMode) {
         SideEffect {
             val activity = view.context as Activity
@@ -373,8 +497,9 @@ fun OneBnuTheme(
         }
     }
     androidx.compose.runtime.CompositionLocalProvider(
-        LocalAccents provides accents,
+        LocalAccents provides look.accents,
         LocalDarkTheme provides darkTheme,
+        LocalGlass provides look.glass,
     ) {
         MaterialTheme(colorScheme = colors, typography = AppTypography, content = content)
     }

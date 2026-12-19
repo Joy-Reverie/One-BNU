@@ -18,23 +18,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,12 +41,16 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.joyreverie.onebnu.core.di.ServiceLocator
 import io.github.joyreverie.onebnu.core.net.NetworkDiagnostics
+import io.github.joyreverie.onebnu.ui.components.BnuAlertDialog
 import io.github.joyreverie.onebnu.ui.components.BnuCard
 import io.github.joyreverie.onebnu.ui.theme.LocalScreenInfo
 import io.github.joyreverie.onebnu.ui.theme.Shape
 import io.github.joyreverie.onebnu.ui.theme.listPadding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import io.github.joyreverie.onebnu.ui.glass.BnuScaffold
+import io.github.joyreverie.onebnu.ui.components.BnuOutlinedButton
+import io.github.joyreverie.onebnu.ui.components.BnuRefreshAction
 
 /**
  * 网络诊断。
@@ -76,20 +73,13 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
         running = false
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("网络诊断") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
-                },
-                actions = {
-                    IconButton(onClick = { round++ }, enabled = !running) {
-                        Icon(Icons.Filled.Refresh, "重新检查")
-                    }
-                },
-            )
+    BnuScaffold(
+        title = { Text("网络诊断") },
+        onBack = onBack,
+        actions = {
+            BnuRefreshAction("重新检查", onClick = { round++ }, enabled = !running)
         },
+        underTop = true,
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             val r = report
@@ -114,7 +104,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                     item { DeviceCard() }
                     item {
                         Spacer(Modifier.height(4.dp))
-                        OutlinedButton(
+                        BnuOutlinedButton(
                             onClick = { copyToClipboard(context, r.asText()) },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -174,13 +164,13 @@ private fun DeviceCard() {
             )
             if (known) {
                 Spacer(Modifier.height(10.dp))
-                OutlinedButton(onClick = { confirming = true }) { Text("重置设备标识") }
+                BnuOutlinedButton(onClick = { confirming = true }) { Text("重置设备标识") }
             }
         }
     }
 
     if (confirming) {
-        AlertDialog(
+        BnuAlertDialog(
             onDismissRequest = { confirming = false },
             title = { Text("重置设备标识？") },
             text = { Text("重置后下次登录需要重新做一次短信验证。换人使用本机时才需要这么做。") },

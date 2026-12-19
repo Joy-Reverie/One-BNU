@@ -15,7 +15,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,6 +43,7 @@ import io.github.joyreverie.onebnu.ui.update.UpdateDialog
 import io.github.joyreverie.onebnu.ui.update.startUpdateDownload
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import io.github.joyreverie.onebnu.ui.components.BnuSwitch
 
 /**
  * 「版本」卡：一行显示当前版本，点一下向 GitHub Releases 查最新版本；
@@ -142,7 +142,7 @@ fun UpdateCard(currentVersion: String, checker: UpdateChecker) {
             Column(Modifier.weight(1f)) {
                 Text("自动检查更新", style = MaterialTheme.typography.bodyMedium)
             }
-            Switch(
+            BnuSwitch(
                 checked = autoCheck,
                 onCheckedChange = {
                     autoCheck = it

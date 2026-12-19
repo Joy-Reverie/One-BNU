@@ -30,9 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +51,8 @@ import io.github.joyreverie.onebnu.ui.components.SectionCard
 import io.github.joyreverie.onebnu.core.di.ServiceLocator
 import io.github.joyreverie.onebnu.ui.theme.LocalScreenInfo
 import io.github.joyreverie.onebnu.ui.theme.listPadding
+import io.github.joyreverie.onebnu.ui.glass.BnuScaffold
+import io.github.joyreverie.onebnu.ui.theme.faintSurface
 
 const val CONTACT_EMAIL = "joyreverie27@gmail.com"
 const val REPO_URL = "https://github.com/${BuildConfig.GITHUB_REPO}"
@@ -79,17 +79,10 @@ fun InfoScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var preview by remember { mutableStateOf<Int?>(null) }   // 打赏图资源 id
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("关于与支持") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回")
-                    }
-                },
-            )
-        },
+    BnuScaffold(
+        title = { Text("关于与支持") },
+        onBack = onBack,
+        underTop = true,
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
@@ -261,7 +254,7 @@ private fun SponsorTile(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onTap),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+        color = MaterialTheme.colorScheme.faintSurface(0.6f),
         border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.55f)),
     ) {
         Column(

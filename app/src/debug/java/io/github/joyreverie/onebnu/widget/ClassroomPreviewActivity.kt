@@ -25,12 +25,13 @@ class ClassroomPreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        applyPreviewLook(intent)
         seed()
         setContent {
             OneBnuTheme {
-                ProvideScreenInfo(calculateWindowSizeClass(this)) {
+                ProvideScreenInfo(calculateWindowSizeClass(this)) { PreviewSurface {
                     ClassroomScreen(onBack = { finish() })
-                }
+                } }
             }
         }
     }

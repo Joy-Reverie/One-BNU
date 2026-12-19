@@ -31,7 +31,6 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -59,12 +58,16 @@ import androidx.navigation.NavHostController
 import io.github.joyreverie.onebnu.core.di.ServiceLocator
 import io.github.joyreverie.onebnu.data.repo.SessionRepository
 import io.github.joyreverie.onebnu.ui.Routes
+import io.github.joyreverie.onebnu.ui.components.BnuAlertDialog
 import io.github.joyreverie.onebnu.ui.components.BnuCard
 import io.github.joyreverie.onebnu.ui.theme.LocalAccents
 import io.github.joyreverie.onebnu.ui.theme.LocalScreenInfo
 import io.github.joyreverie.onebnu.ui.theme.Shape
 import io.github.joyreverie.onebnu.ui.theme.listPadding
 import io.github.joyreverie.onebnu.ui.theme.glow
+import io.github.joyreverie.onebnu.ui.glass.LocalGlass
+import io.github.joyreverie.onebnu.ui.glass.glassRim
+import io.github.joyreverie.onebnu.ui.glass.glassSheen
 
 @Composable
 fun ProfileScreen(
@@ -90,7 +93,8 @@ fun ProfileScreen(
     LazyColumn(
         Modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.statusBars),
+            // 玻璃风格里状态栏的高度已经算在 listPadding 里，列表可以一直滚到屏幕顶
+            .then(if (LocalGlass.current != null) Modifier else Modifier.windowInsetsPadding(WindowInsets.statusBars)),
         contentPadding = LocalScreenInfo.current.listPadding(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -141,7 +145,7 @@ fun ProfileScreen(
     }
 
     if (cropLoading) {
-        AlertDialog(
+        BnuAlertDialog(
             onDismissRequest = {},
             title = { Text("正在读取图片") },
             text = { CircularProgressIndicator() },
@@ -163,7 +167,7 @@ fun ProfileScreen(
 
     if (showSignOut) {
         var forget by remember { mutableStateOf(true) }
-        AlertDialog(
+        BnuAlertDialog(
             onDismissRequest = { showSignOut = false },
             title = { Text("退出登录") },
             text = {
@@ -201,7 +205,9 @@ private fun IdentityCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(Shape.cardLarge))
             .background(LocalAccents.current.heroGradient)
-            .glow(Color.White, alpha = 0.20f, cx = 0.9f, cy = 0.0f, radius = 0.8f),
+            .glow(Color.White, alpha = 0.20f, cx = 0.9f, cy = 0.0f, radius = 0.8f)
+            .glassSheen()
+            .glassRim(Shape.cardLarge, strength = 0.7f),
     ) {
         Row(
             Modifier.padding(20.dp).fillMaxWidth(),

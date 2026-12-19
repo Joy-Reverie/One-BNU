@@ -45,8 +45,6 @@ data class ClassroomUiState(
     val termStart: LocalDate = AcademicCalendar.currentTermStart(useOfficial = true),
     /** 可拨到的最大周次：有官方校历取校历周数，否则给一个宽松上限。 */
     val maxWeek: Int = DEFAULT_MAX_WEEK,
-    /** 周次依据的说明，界面上直接展示，避免把推算值误当官方校历。 */
-    val calendarNote: String = "",
     val week: Int = 1,
     val dayOfWeek: Int = 1,
     /** 选中的节次，可不连续；空闲指所有选中节次都没有排课。为空表示整楼浏览。 */
@@ -128,11 +126,6 @@ class ClassroomViewModel : ViewModel() {
                     term = term,
                     termStart = start,
                     maxWeek = maxWeek,
-                    calendarNote = when {
-                        official != null -> "周次依据：${official.termLabel}官方校历"
-                        term != null -> "周次依据：${term.name}，按学校惯例推算（珠海与北京通用周次）"
-                        else -> "周次依据：按学校惯例推算"
-                    },
                     week = AcademicCalendar.weekOf(start, today).coerceIn(1, maxWeek),
                     dayOfWeek = today.dayOfWeek.value,
                     // 默认选中当前所在的节次

@@ -19,19 +19,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -45,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.joyreverie.onebnu.data.model.Exam
+import io.github.joyreverie.onebnu.ui.components.BnuDropdownMenu
 import io.github.joyreverie.onebnu.ui.components.CacheBanner
 import io.github.joyreverie.onebnu.ui.components.EmptyBox
 import io.github.joyreverie.onebnu.ui.components.ErrorBox
@@ -53,91 +49,223 @@ import io.github.joyreverie.onebnu.ui.theme.LocalScreenInfo
 import io.github.joyreverie.onebnu.ui.theme.listPadding
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import io.github.joyreverie.onebnu.ui.glass.BnuScaffold
+import io.github.joyreverie.onebnu.ui.glass.PinnedHeader
+import io.github.joyreverie.onebnu.ui.glass.glassRim
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.outlined.ViewList
+import androidx.compose.material.icons.outlined.CalendarMonth
+import io.github.joyreverie.onebnu.core.di.ServiceLocator
+import io.github.joyreverie.onebnu.data.model.Option
+import io.github.joyreverie.onebnu.ui.components.BnuCard
+import io.github.joyreverie.onebnu.ui.components.BnuSwitch
+import io.github.joyreverie.onebnu.ui.components.SegmentOption
+import io.github.joyreverie.onebnu.ui.components.SegmentedSwitch
+import java.time.YearMonth
+import io.github.joyreverie.onebnu.ui.glass.glassTouch
+import io.github.joyreverie.onebnu.ui.components.BnuRefreshAction
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExamScreen(onBack: () -> Unit, vm: ExamViewModel = viewModel()) {
     val s by vm.state.collectAsState()
-    var menu by remember { mutableStateOf(false) }
+    val inSchedule by ServiceLocator.settings.examsInScheduleFlow.collectAsState()
+    ExamContent(
+        s = s,
+        inSchedule = inSchedule,
+        onInSchedule = { ServiceLocator.setExamsInSchedule(it) },
+        onBack = onBack,
+        onRefresh = { vm.load(forceRefresh = true) },
+        onRound = vm::selectRound,
+        onCalendar = vm::gatherAll,
+    )
+}
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("考试安排") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
-                },
-                actions = {
-                    IconButton(onClick = { vm.load(forceRefresh = true) }) { Icon(Icons.Filled.Refresh, "刷新") }
-                },
-            )
+/** 考试页的纯展示部分，debug 包可以不登录直接预览。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ExamContent(
+    s: ExamUiState,
+    inSchedule: Boolean,
+    onInSchedule: (Boolean) -> Unit,
+    onBack: () -> Unit,
+    onRefresh: () -> Unit,
+    onRound: (Option) -> Unit,
+    onCalendar: () -> Unit,
+    startInCalendar: Boolean = false,
+    today: LocalDate = LocalDate.now(),
+) {
+    var menu by remember { mutableStateOf(false) }
+    var calendar by rememberSaveable { mutableStateOf(startInCalendar) }
+    // 用户还没点过日期时为 null：先停在最近一场考试那天，数据晚到也能跟过去
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    var browsing by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(calendar, s.rounds) { if (calendar) onCalendar() }
+
+    BnuScaffold(
+        title = { Text("考试安排") },
+        onBack = onBack,
+        actions = {
+            BnuRefreshAction("刷新", onClick = onRefresh)
         },
+        underTop = true,
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            // 轮次名称很长（「2025-2026学年春季学期随堂考试」），放在标题栏里会把「考试安排」挤成竖排，单独占一行
-            if (s.rounds.isNotEmpty()) {
-                Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    Surface(
-                        onClick = { menu = true },
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            PinnedHeader(
+                visible = true,
+                header = {
+                    SegmentedSwitch(
+                        options = VIEWS,
+                        selectedIndex = if (calendar) 1 else 0,
+                        onSelect = { calendar = it == 1 },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                    // 轮次名称很长（「2025-2026学年春季学期随堂考试」），放在标题栏里会把「考试安排」挤成竖排，单独占一行
+                    if (!calendar && s.rounds.isNotEmpty()) {
+                        Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                            Surface(
+                                onClick = { menu = true },
+                                modifier = Modifier.glassTouch(1.05f),
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                            ) {
+                                Row(
+                                    Modifier.padding(start = 14.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        s.round?.name ?: "选择轮次",
+                                        Modifier.weight(1f, fill = false),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Icon(
+                                        Icons.Filled.ExpandMore,
+                                        null,
+                                        Modifier.size(20.dp),
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    )
+                                }
+                            }
+                            BnuDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                s.rounds.forEach { r ->
+                                    DropdownMenuItem(
+                                        text = { Text(r.name) },
+                                        onClick = { menu = false; onRound(r) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    // 缓存优先渲染时给一行说明；后台取到新数据这行自己消失
+                    if (s.fromCache) {
+                        CacheBanner(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                            refreshing = s.refreshing,
+                        )
+                    }
+                },
+            ) {
+                val list = LocalScreenInfo.current.listPadding()
+                if (calendar) {
+                    val exams = s.byDate
+                    val selected = picked?.let(LocalDate::parse)
+                        ?: exams.keys.firstOrNull { !it.isBefore(today) } ?: today
+                    val month = browsing?.let(YearMonth::parse) ?: YearMonth.from(selected)
+                    fun pick(date: LocalDate) {
+                        picked = date.toString()
+                        browsing = YearMonth.from(date).toString()
+                    }
+                    val monthly = exams.filterKeys { YearMonth.from(it) == month }
+                        .flatMap { (d, es) -> es.map { d to it } }
+                    LazyColumn(
+                        Modifier.fillMaxSize(),
+                        contentPadding = list,
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        Row(
-                            Modifier.padding(start = 14.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                s.round?.name ?: "选择轮次",
-                                Modifier.weight(1f, fill = false),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Icon(
-                                Icons.Filled.ExpandMore,
-                                null,
-                                Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        item("month") {
+                            ExamMonth(
+                                month, selected, today, exams,
+                                onMonth = { browsing = it.toString() },
+                                onSelect = ::pick,
                             )
                         }
-                    }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        s.rounds.forEach { r ->
-                            DropdownMenuItem(
-                                text = { Text(r.name) },
-                                onClick = { menu = false; vm.selectRound(r) },
-                            )
+                        item("day") { DayHeading(selected, today) }
+                        val todays = exams[selected].orEmpty()
+                        if (todays.isEmpty()) {
+                            item("none") { NoExamCard("这天没有考试") }
+                        } else {
+                            itemsIndexed(todays, key = { i, _ -> "d$selected#$i" }) { _, e -> ExamCard(e) }
                         }
+                        item("monthly") {
+                            Row(Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("${month.monthValue}月考试", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    if (s.gathering) "正在读取其他轮次…" else "${monthly.size} 场",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.outline,
+                                )
+                            }
+                        }
+                        item("list") {
+                            if (monthly.isEmpty()) {
+                                NoExamCard("${month.monthValue}月没有考试")
+                            } else {
+                                BnuCard(Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(vertical = 4.dp)) {
+                                        monthly.forEach { (d, e) -> MonthExamRow(e, d, d.isBefore(today)) { pick(d) } }
+                                    }
+                                }
+                            }
+                        }
+                        item("option") { InScheduleCard(inSchedule, onInSchedule) }
                     }
+                    return@PinnedHeader
                 }
-            }
-            // 缓存优先渲染时给一行说明；后台取到新数据这行自己消失
-            if (s.fromCache) {
-                CacheBanner(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                    refreshing = s.refreshing,
-                )
-            }
-            Box(Modifier.weight(1f)) {
                 when {
                     s.loading -> LoadingBox("正在查询考试安排…")
-                    s.error != null -> ErrorBox(s.error!!) { vm.load(forceRefresh = true) }
+                    s.error != null -> ErrorBox(s.error) { onRefresh() }
                     s.emptyReason != null -> EmptyBox(
-                        s.emptyReason!!,
+                        s.emptyReason,
                         hint = "考试安排由教务在考试周前统一发布",
-                        onRetry = { vm.load(forceRefresh = true) },
+                        onRetry = onRefresh,
                     )
                     else -> LazyColumn(
                         Modifier.fillMaxSize(),
-                        contentPadding = LocalScreenInfo.current.listPadding(),
+                        contentPadding = list,
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        item("option") { InScheduleCard(inSchedule, onInSchedule) }
                         // 同一门课同一时段可能有两条（分教室 / 分座位），键带下标避免重复键崩溃
                         itemsIndexed(s.exams, key = { index, e -> "${e.courseName}|${e.time}#$index" }) { _, e -> ExamCard(e) }
                     }
                 }
             }
+        }
+    }
+}
+
+private val VIEWS = listOf(
+    SegmentOption("列表", Icons.AutoMirrored.Outlined.ViewList),
+    SegmentOption("日历", Icons.Outlined.CalendarMonth),
+)
+
+/** 考试页上的「自动加入课程表」，与设置里的是同一个开关。 */
+@Composable
+private fun InScheduleCard(checked: Boolean, onChange: (Boolean) -> Unit) {
+    BnuCard(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable { onChange(!checked) }
+                .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("自动加入课程表", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            BnuSwitch(checked = checked, onCheckedChange = onChange)
         }
     }
 }
@@ -149,7 +277,7 @@ private fun ExamCard(e: Exam) {
     }
 
     Card(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().glassRim(14.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = RoundedCornerShape(14.dp),

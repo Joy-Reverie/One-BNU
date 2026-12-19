@@ -8,11 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.getValue
@@ -30,6 +27,7 @@ import io.github.joyreverie.onebnu.ui.grade.GradeContent
 import io.github.joyreverie.onebnu.ui.grade.GradeUiState
 import io.github.joyreverie.onebnu.ui.theme.OneBnuTheme
 import io.github.joyreverie.onebnu.ui.theme.ProvideScreenInfo
+import androidx.compose.foundation.layout.fillMaxSize
 
 /**
  * 开发用：不登录直接检查成绩卡、缓考排除提示与手动计算范围弹窗。
@@ -41,6 +39,7 @@ class GradePreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        applyPreviewLook(intent)
 
         fun grade(
             term: String,
@@ -105,7 +104,7 @@ class GradePreviewActivity : ComponentActivity() {
                         byTerm = GpaCalculator.byTerm(grades, scale, manuallyExcluded),
                         manuallyExcludedCourseKeys = manuallyExcluded,
                     )
-                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    PreviewSurface {
                         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
                         if (state.fromCache) {
                             CacheBanner(

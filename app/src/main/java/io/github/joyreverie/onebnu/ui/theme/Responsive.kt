@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.joyreverie.onebnu.ui.glass.LocalChrome
 
 /**
  * 屏幕适配。
@@ -122,8 +123,10 @@ fun ScreenInfo.listPadding(
     } else {
         gutter
     }
+    // 玻璃风格的列表从悬浮栏底下滚过去，首尾要多让出栏的高度；经典风格下这两项是零
+    val chrome = LocalChrome.current
     return androidx.compose.foundation.layout.PaddingValues(
-        start = side, end = side, top = top, bottom = bottom,
+        start = side, end = side, top = top + chrome.top, bottom = bottom + chrome.bottom,
     )
 }
 

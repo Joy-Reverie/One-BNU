@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.BrightnessAuto
@@ -31,16 +30,9 @@ import androidx.compose.material.icons.outlined.NetworkCheck
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -64,11 +56,16 @@ import io.github.joyreverie.onebnu.core.store.ThemeMode
 import io.github.joyreverie.onebnu.core.update.UpdateChecker
 import io.github.joyreverie.onebnu.data.model.PeriodMapper
 import io.github.joyreverie.onebnu.ui.components.SectionCard
+import io.github.joyreverie.onebnu.ui.components.switchRowClip
 import io.github.joyreverie.onebnu.ui.components.TimePickerDialog
 import io.github.joyreverie.onebnu.ui.theme.LocalScreenInfo
 import io.github.joyreverie.onebnu.ui.theme.listPadding
 import io.github.joyreverie.onebnu.widget.TodayWidgetProvider
 import java.time.LocalTime
+import io.github.joyreverie.onebnu.ui.glass.BnuScaffold
+import io.github.joyreverie.onebnu.ui.components.BnuSwitch
+import io.github.joyreverie.onebnu.ui.components.BnuSegmentedButtons
+import io.github.joyreverie.onebnu.ui.components.SegmentOption
 
 /**
  * 设置：外观、首页校园服务入口、课表、作息时间、网络诊断、检查更新。
@@ -88,16 +85,12 @@ fun SettingsScreen(
     val checker = remember(currentVersion) { UpdateChecker(currentVersion) }
     val themeMode by appearance.themeMode.collectAsState()
     val colorTheme by appearance.colorThemeFlow.collectAsState()
+    val visualStyle by appearance.visualStyle.collectAsState()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("设置") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
-                },
-            )
-        },
+    BnuScaffold(
+        title = { Text("设置") },
+        onBack = onBack,
+        underTop = true,
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
@@ -106,17 +99,13 @@ fun SettingsScreen(
         ) {
             item {
                 SectionCard("外观") {
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                        ThemeMode.entries.forEachIndexed { i, mode ->
-                            SegmentedButton(
-                                selected = themeMode == mode,
-                                onClick = { appearance.setThemeMode(mode) },
-                                shape = SegmentedButtonDefaults.itemShape(index = i, count = ThemeMode.entries.size),
-                                icon = { Icon(mode.icon, null, Modifier.size(SegmentedButtonDefaults.IconSize)) },
-                                label = { Text(mode.label) },
-                            )
-                        }
-                    }
+                    StylePicker(visualStyle, colorTheme, appearance::setVisualStyle)
+                    Spacer(Modifier.height(14.dp))
+                    BnuSegmentedButtons(
+                        options = ThemeMode.entries.map { SegmentOption(it.label, it.icon) },
+                        selectedIndex = ThemeMode.entries.indexOf(themeMode),
+                        onSelect = { appearance.setThemeMode(ThemeMode.entries[it]) },
+                    )
                     Spacer(Modifier.height(14.dp))
                     Text("色系", style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(8.dp))
@@ -198,17 +187,29 @@ private fun NavRow(icon: ImageVector, title: String, onClick: () -> Unit) {
 private fun ScheduleCard() {
     val settings = ServiceLocator.settings
     val showOtherWeeks by settings.showOtherWeeksFlow.collectAsState()
+    val exams by settings.examsInScheduleFlow.collectAsState()
     SectionCard("课表") {
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .switchRowClip()
                 .clickable { settings.showOtherWeeks = !showOtherWeeks }
                 .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("显示非本周课程", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            Switch(checked = showOtherWeeks, onCheckedChange = { settings.showOtherWeeks = it })
+            BnuSwitch(checked = showOtherWeeks, onCheckedChange = { settings.showOtherWeeks = it })
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .switchRowClip()
+                .clickable { ServiceLocator.setExamsInSchedule(!exams) }
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("考试自动加入课程表", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            BnuSwitch(checked = exams, onCheckedChange = { ServiceLocator.setExamsInSchedule(it) })
         }
     }
 }

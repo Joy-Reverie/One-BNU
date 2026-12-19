@@ -58,6 +58,11 @@
             android:label="Settings preview"
             android:theme="@style/Theme.OneBNU" />
         <activity
+            android:name=".widget.ExamPreviewActivity"
+            android:exported="true"
+            android:label="Exam preview"
+            android:theme="@style/Theme.OneBNU" />
+        <activity
             android:name=".widget.SchedulePreviewActivity"
             android:exported="true"
             android:label="Schedule preview"

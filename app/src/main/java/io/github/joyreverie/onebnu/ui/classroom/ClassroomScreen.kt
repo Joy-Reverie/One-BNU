@@ -33,29 +33,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material3.Button
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.Divider
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -83,6 +73,8 @@ import io.github.joyreverie.onebnu.data.model.Course
 import io.github.joyreverie.onebnu.data.model.Option
 import io.github.joyreverie.onebnu.data.model.PeriodMapper
 import io.github.joyreverie.onebnu.ui.components.BnuCard
+import io.github.joyreverie.onebnu.ui.components.BnuDatePickerDialog
+import io.github.joyreverie.onebnu.ui.components.BnuDropdownMenu
 import io.github.joyreverie.onebnu.ui.components.DataStatusRow
 import io.github.joyreverie.onebnu.ui.components.EmptyBox
 import io.github.joyreverie.onebnu.ui.components.ErrorBox
@@ -94,6 +86,16 @@ import io.github.joyreverie.onebnu.ui.theme.courseColorIndex
 import io.github.joyreverie.onebnu.ui.theme.listPadding
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import io.github.joyreverie.onebnu.ui.glass.BnuScaffold
+import io.github.joyreverie.onebnu.ui.components.BnuOutlinedButton
+import io.github.joyreverie.onebnu.ui.components.BnuRoundButton
+import io.github.joyreverie.onebnu.ui.glass.Capsule
+import io.github.joyreverie.onebnu.ui.glass.LocalGlass
+import io.github.joyreverie.onebnu.ui.glass.glassKnob
+import io.github.joyreverie.onebnu.ui.glass.glassTouch
+import io.github.joyreverie.onebnu.ui.glass.pearl
+import io.github.joyreverie.onebnu.ui.components.BnuButton
+import io.github.joyreverie.onebnu.ui.components.BnuFilterChip
 
 private val DAYS = listOf("一", "二", "三", "四", "五", "六", "日")
 private val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("M月d日")
@@ -107,15 +109,9 @@ fun ClassroomScreen(onBack: () -> Unit, vm: ClassroomViewModel = viewModel()) {
     var filtersExpanded by remember { mutableStateOf(true) }
     val listState = rememberLazyListState()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("空闲教室") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
-                },
-            )
-        },
+    BnuScaffold(
+        title = { Text("空闲教室") },
+        onBack = onBack,
     ) { padding ->
         // 注意：不要在 composable 作用域里提前 return —— 那会破坏 Compose 的槽表并崩溃。
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -169,7 +165,7 @@ private fun FilterPanel(s: ClassroomUiState, vm: ClassroomViewModel) {
 
         // 周次与日期互为映射：拨周次，右侧日期跟着变；选日期，周次和星期跟着变
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { vm.setWeek(s.week - 1) }, enabled = s.week > 1) {
+            BnuRoundButton(onClick = { vm.setWeek(s.week - 1) }, enabled = s.week > 1) {
                 Icon(Icons.Filled.Remove, "上一周")
             }
             Text(
@@ -177,11 +173,11 @@ private fun FilterPanel(s: ClassroomUiState, vm: ClassroomViewModel) {
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
             )
-            IconButton(onClick = { vm.setWeek(s.week + 1) }, enabled = s.week < s.maxWeek) {
+            BnuRoundButton(onClick = { vm.setWeek(s.week + 1) }, enabled = s.week < s.maxWeek) {
                 Icon(Icons.Filled.Add, "下一周")
             }
             Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick = { pickingDate = true }, shape = RoundedCornerShape(12.dp)) {
+            BnuOutlinedButton(onClick = { pickingDate = true }, shape = RoundedCornerShape(12.dp)) {
                 Icon(Icons.Outlined.CalendarMonth, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
@@ -190,12 +186,6 @@ private fun FilterPanel(s: ClassroomUiState, vm: ClassroomViewModel) {
                 )
             }
         }
-        Text(
-            s.calendarNote,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.outline,
-        )
-
         Spacer(Modifier.height(10.dp))
 
         // 星期
@@ -204,7 +194,7 @@ private fun FilterPanel(s: ClassroomUiState, vm: ClassroomViewModel) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             DAYS.forEachIndexed { i, d ->
-                FilterChip(
+                BnuFilterChip(
                     selected = s.dayOfWeek == i + 1,
                     onClick = { vm.setDay(i + 1) },
                     label = { Text("周$d") },
@@ -234,17 +224,17 @@ private fun FilterPanel(s: ClassroomUiState, vm: ClassroomViewModel) {
         ) {
             val anchor = s.periods.firstOrNull() ?: 1
             val pairEnd = (anchor + 1).coerceAtMost(12)
-            FilterChip(
+            BnuFilterChip(
                 selected = s.periods == listOf(anchor, pairEnd),
                 onClick = { vm.applyPeriods(listOf(anchor, pairEnd)) },
                 label = { Text("后两节") },
             )
-            FilterChip(
+            BnuFilterChip(
                 selected = s.periods == (anchor..12).toList(),
                 onClick = { vm.applyPeriods((anchor..12).toList()) },
                 label = { Text(dayEnd?.let { "到${PeriodMapper.format(it)}" } ?: "到最后") },
             )
-            FilterChip(
+            BnuFilterChip(
                 selected = s.periods == (1..12).toList(),
                 onClick = { vm.applyPeriods((1..12).toList()) },
                 label = { Text("全天") },
@@ -265,7 +255,7 @@ private fun FilterPanel(s: ClassroomUiState, vm: ClassroomViewModel) {
 
         Spacer(Modifier.height(12.dp))
 
-        Button(
+        BnuButton(
             onClick = { vm.query() },
             enabled = s.building != null && !s.loading,
             modifier = Modifier.fillMaxWidth(),
@@ -313,7 +303,8 @@ private fun TermDatePickerDialog(
             override fun isSelectableYear(year: Int): Boolean = year in first.year..last.year
         },
     )
-    DatePickerDialog(
+    BnuDatePickerDialog(
+        state = state,
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(
@@ -324,9 +315,7 @@ private fun TermDatePickerDialog(
             ) { Text("确定") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
-    ) {
-        DatePicker(state = state)
-    }
+    )
 }
 
 @Composable
@@ -339,7 +328,7 @@ private fun OptionPicker(
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
-        OutlinedButton(
+        BnuOutlinedButton(
             onClick = { open = true },
             enabled = options.isNotEmpty(),
             modifier = Modifier.fillMaxWidth(),
@@ -354,7 +343,7 @@ private fun OptionPicker(
             )
             Icon(Icons.Filled.ExpandMore, null, Modifier.size(18.dp))
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        BnuDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { o ->
                 DropdownMenuItem(
                     text = { Text(o.name) },
@@ -372,7 +361,7 @@ private fun OptionPicker(
 @Composable
 private fun CollapsedFilterBar(onExpand: () -> Unit, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
-        IconButton(onClick = onExpand) {
+        BnuRoundButton(onClick = onExpand) {
             Icon(Icons.Filled.ExpandMore, contentDescription = "展开筛选")
         }
     }
@@ -397,13 +386,21 @@ private fun PeriodPairChip(
         selectedB -> "已选第 $b 节"
         else -> "未选"
     }
+    val glass = LocalGlass.current
     Row(
         modifier
             .semantics(mergeDescendants = true) { contentDescription = "第 $a-$b 节，$stateDesc" }
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp))
-            .padding(horizontal = 3.dp, vertical = 3.dp),
+            .then(
+                if (glass != null) {
+                    Modifier.glassTouch(1.05f).glassKnob(0.7f) { drawRect(glass.pearl) }.padding(4.dp)
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp))
+                        .padding(horizontal = 3.dp, vertical = 3.dp)
+                },
+            ),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -427,12 +424,23 @@ private fun PeriodSegment(
     accent: Color?,
     onTapSegment: (Int, Int, Int) -> Unit,
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     Row(
-        Modifier
-            .clip(RoundedCornerShape(13.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-            .clickable { onTapSegment(pairA, pairB, p) }
-            .padding(horizontal = 9.dp, vertical = 4.dp),
+        (
+            if (LocalGlass.current != null) {
+                Modifier
+                    .then(if (selected) Modifier.glassKnob(0.45f) { drawRect(primary) } else Modifier)
+                    .clip(Capsule)
+                    .clickable { onTapSegment(pairA, pairB, p) }
+                    .padding(horizontal = 11.dp, vertical = 6.dp)
+            } else {
+                Modifier
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(if (selected) primary else Color.Transparent)
+                    .clickable { onTapSegment(pairA, pairB, p) }
+                    .padding(horizontal = 9.dp, vertical = 4.dp)
+            }
+            ),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
