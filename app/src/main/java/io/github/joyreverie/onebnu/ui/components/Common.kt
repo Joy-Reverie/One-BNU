@@ -124,7 +124,11 @@ fun OfflineBanner(modifier: Modifier = Modifier) {
  * [refreshing] 为真时换成「正在更新」，让用户知道后台还在试。
  */
 @Composable
-fun CacheBanner(modifier: Modifier = Modifier, refreshing: Boolean = false) {
+fun CacheBanner(
+    modifier: Modifier = Modifier,
+    refreshing: Boolean = false,
+    text: String = if (refreshing) "为本地缓存，正在尝试更新…" else "为本地缓存，可能需要校园网更新",
+) {
     Surface(
         modifier = modifier,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.96f),
@@ -147,7 +151,7 @@ fun CacheBanner(modifier: Modifier = Modifier, refreshing: Boolean = false) {
             }
             Spacer(Modifier.width(7.dp))
             Text(
-                if (refreshing) "为本地缓存，正在尝试更新…" else "为本地缓存，可能需要校园网更新",
+                text,
                 style = MaterialTheme.typography.labelMedium,
             )
         }

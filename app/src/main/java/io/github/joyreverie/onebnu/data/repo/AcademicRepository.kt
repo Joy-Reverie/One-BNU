@@ -21,6 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -164,7 +165,7 @@ class AcademicRepository(
                         }
                     } else if (snapshot != null) {
                         // 瞬态空响应不能把上一次有内容的快照抹掉，直接继续用旧数据
-                        return@withLock snapshot
+                        return@withLock snapshot.copy(freshness = snapshot.freshness?.copy(answered = true))
                     }
                     return@withLock Outcome.Ok(value, DataFreshness(System.currentTimeMillis(), false))
                 }
@@ -197,7 +198,7 @@ class AcademicRepository(
                         withContext(Dispatchers.IO) { cache.saveOptions(key, live.data) }
                     }
                 } else if (snapshot != null) {
-                    return@withLock snapshot
+                    return@withLock snapshot.copy(freshness = snapshot.freshness?.copy(answered = true))
                 }
                 return@withLock Outcome.Ok(live.data, DataFreshness(System.currentTimeMillis(), false))
             }
@@ -371,13 +372,29 @@ class AcademicRepository(
         if (o is Outcome.Ok && o.data.isEmpty()) Outcome.Empty("该轮次下没有你的考试安排", o.freshness) else o
     }
 
-    /** 把每一轮考试都查一遍：有快照用快照，没有的向教务要。结果经 [onExams] 交出去。 */
+    private val examSync = ExamSync(
+        local = {
+            val rounds = loadCachedOptions(OfflineCache.EXAM_ROUNDS)?.data.orEmpty()
+            rounds.count { r ->
+                val key = offlineCache?.key(OfflineCache.EXAMS, r.code) ?: return@count false
+                cachedParsed(key, Parsers::parseExams)?.let { onExams(r.code, it.data) } != null
+            } > 0
+        },
+        rounds = { examRounds(forceRefresh = true) },
+        exams = { exams(it, forceRefresh = true) },
+    )
+
+    /** 课表里的考试是否最新，见 [ExamSync]。 */
+    val examSyncState: StateFlow<ExamSyncState> = examSync.state
+
+    /** 向教务查一遍各轮考试，结果经 [onExams] 交出去；刚查过就直接返回 true。 */
+    suspend fun syncExams(maxAge: Long = ExamSync.MAX_AGE): Boolean = examSync.run(maxAge)
+
+    /** 同上，不随页面关闭而取消；已经在查就不重复。 */
+    @Synchronized
     fun syncExamsInBackground() {
-        examSync?.cancel()
-        examSync = prefetchScope.launch {
-            val rounds = (quietly { examRounds() } as? Outcome.Ok)?.data.orEmpty()
-            rounds.forEach { quietly { exams(it.code) } }
-        }
+        if (examSyncJob?.isActive == true) return
+        examSyncJob = prefetchScope.launch { syncExams() }
     }
 
     /** 当前登录入口对应的教务校区，用于查该校区的教室课表。 */
@@ -433,7 +450,7 @@ class AcademicRepository(
     private val prefetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var prefetchJob: Job? = null
     private var prefetchDone = false
-    private var examSync: Job? = null
+    private var examSyncJob: Job? = null
 
     /**
      * 登录成功后在后台预热基本数据。一次会话只跑一遍，且不随界面重建而取消或重跑：
@@ -453,7 +470,8 @@ class AcademicRepository(
     fun resetPrefetch() {
         prefetchJob?.cancel()
         // 还在路上的上一个账号的考试不能写进来
-        examSync?.cancel()
+        examSyncJob?.cancel()
+        examSync.reset()
         prefetchJob = null
         prefetchDone = false
     }
@@ -474,8 +492,7 @@ class AcademicRepository(
         quietly { selectionCategories(forceRefresh = true) }
         quietly { creditRequirement(forceRefresh = true) }
 
-        val rounds = (quietly { examRounds(forceRefresh = true) } as? Outcome.Ok)?.data.orEmpty()
-        rounds.forEach { round -> quietly { exams(round.code, forceRefresh = true) } }
+        syncExams()
 
         val classroomCampus = quietly { classroomCampus(forceRefresh = true) }
         if (classroomCampus is Outcome.Ok) {

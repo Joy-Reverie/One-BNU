@@ -80,6 +80,9 @@ host-only Cookie。退出登录先清本地 Cookie，再带着注销前那份 Co
   `LaunchedEffect` 上，旋转一次屏幕就整轮重来。退出登录、换账号后 `resetPrefetch()`。
 - 课表、成绩、考试三页在拿到快照后由各自的 ViewModel 在后台再取一次（`refreshInBackground`）：
   成功就静默替换、提示消失；失败保留快照与提示，不弹错误。
+- 打开「考试加入课程表」后，课表页每次进入都会经 `ExamSync` 把各轮考试查一遍（半小时内查过就不重复）：先交出本地快照，
+  再真的向教务要轮次和每一轮的安排。没连上时课表页顶上有一行提示，点一下重试。
+  教务答了空表、为防瞬态空响应才留着旧快照的，用 `DataFreshness.answered` 区分，不算没连上。
 - `ZyfwApi.ensureSession` 在蜂窝下先走 OneVPN 代理、失败再试一次直连；两条都失败后进入 2 分钟退避，
   期间直接抛 `UNREACHABLE_MESSAGE`，不再每个接口各等一次超时。
 

@@ -45,7 +45,10 @@ private const val WHATS_NEW_ID = "feature-liquid-glass-exams"
 
 /**
  * 更新后第一次打开时推荐新功能：液态玻璃风格、考试加入课程表，各带一个开关，默认选上，点「确定」才生效。
- * 只弹一次，怎么关掉都算看过；全新安装的不弹。放在根层，登录后才挂上。
+ * 只弹一次，怎么关掉都算看过。放在根层，登录后才挂上。
+ *
+ * 从没有这两项的版本（2627s1.30 及以前）升上来一定会弹，中间跳过几个版本都一样：看的是「覆盖安装过、还没看过」，
+ * 不是版本号。全新安装的不弹，并当场记为看过，否则它下一次更新时会被当成老用户。
  */
 @Composable
 fun WhatsNewPrompt() {
@@ -53,10 +56,16 @@ fun WhatsNewPrompt() {
     var visible by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        if (!visible && updatedInPlace(context) && AnnouncementStore.shouldShow(context, WHATS_NEW_ID)) {
-            // 等首页先画出来，弹窗的玻璃才有东西可透
-            delay(700)
-            visible = true
+        if (visible || !AnnouncementStore.shouldShow(context, WHATS_NEW_ID)) return@LaunchedEffect
+        val allOn = ServiceLocator.appearance.visualStyle.value == VisualStyle.LIQUID_GLASS && ServiceLocator.settings.examsInSchedule
+        when (whatsNewAction(updatedInPlace(context), allOn)) {
+            WhatsNewAction.SHOW -> {
+                // 等首页先画出来，弹窗的玻璃才有东西可透
+                delay(700)
+                visible = true
+            }
+            WhatsNewAction.MARK_READ -> AnnouncementStore.markRead(context, WHATS_NEW_ID)
+            WhatsNewAction.SKIP -> Unit
         }
     }
     if (!visible) return
@@ -131,8 +140,17 @@ private fun OptionRow(icon: ImageVector, label: String, checked: Boolean, onChan
     }
 }
 
-/** 是覆盖安装上来的，而不是刚装的。 */
-private fun updatedInPlace(context: Context): Boolean = runCatching {
+internal enum class WhatsNewAction { SHOW, MARK_READ, SKIP }
+
+/** 还没看过时该怎么办。[updated] 为 null 表示查不到安装时间，这次先不动，也不记已读。[allOn]：两项都已经开着。 */
+internal fun whatsNewAction(updated: Boolean?, allOn: Boolean): WhatsNewAction = when {
+    updated == null -> WhatsNewAction.SKIP
+    !updated || allOn -> WhatsNewAction.MARK_READ
+    else -> WhatsNewAction.SHOW
+}
+
+/** 是覆盖安装上来的，而不是刚装的；查不到时为 null。 */
+private fun updatedInPlace(context: Context): Boolean? = runCatching {
     val info = context.packageManager.getPackageInfo(context.packageName, 0)
     info.lastUpdateTime > info.firstInstallTime
-}.getOrDefault(false)
+}.getOrNull()

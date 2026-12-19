@@ -19,6 +19,8 @@ import java.time.LocalDate
  * 开发用：不登录直接打开空闲教室页。启动时把脱敏样例写进本地快照（学期、校区、楼房、
  * 教室课表、本人课表），页面走真实的缓存优先路径，断网也能出结果。
  * 加 `--ez reset true` 清掉上次查看的楼；加 `--ez noSchedule true` 不写本人课表快照。
+ * 加 `--es exams cached` 打开「考试加入课程表」并写一份考试快照（今天 10:00 一场），再打开主界面看课表页：
+ * 不进考试页也该有这场考试，连不上教务时有一行提示；`--es exams none` 是一份快照都没有的情形。
  */
 class ClassroomPreviewActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
@@ -64,6 +66,19 @@ class ClassroomPreviewActivity : ComponentActivity() {
             cache.saveText(scheduleKey, "<html><body></body></html>")
         } else {
             cache.saveText(scheduleKey, assets.open("classroom_preview/schedule_list.html").bufferedReader().readText())
+        }
+        intent.getStringExtra("exams")?.let { mode ->
+            ServiceLocator.settings.examsInSchedule = true
+            if (mode == "cached") {
+                val round = Option("$termCode,1", "${termName}期末考试")
+                cache.saveOptions(OfflineCache.EXAM_ROUNDS, listOf(round))
+                cache.saveText(
+                    cache.key(OfflineCache.EXAMS, round.code),
+                    "<table><tr><th>考试轮次名称</th><th>课程</th><th>学分</th><th>类别</th><th>考核方式</th><th>考试时间</th><th>考试地点</th><th>座位号</th></tr>" +
+                        "<tr><td>期末考试</td><td>[001]高级算法设计</td><td>3</td><td>专业必修</td><td>考试</td>" +
+                        "<td>${LocalDate.now()} 10:00-12:00</td><td>教七楼 201</td><td>17</td></tr></table>",
+                )
+            }
         }
         if (intent.getBooleanExtra("reset", false)) ServiceLocator.settings.classroomLastBuilding = null
     }

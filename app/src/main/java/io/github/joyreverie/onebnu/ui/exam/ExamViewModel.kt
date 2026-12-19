@@ -1,6 +1,7 @@
 package io.github.joyreverie.onebnu.ui.exam
 
 import io.github.joyreverie.onebnu.data.repo.DataFreshness
+import io.github.joyreverie.onebnu.data.repo.ExamSync
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.joyreverie.onebnu.core.di.ServiceLocator
@@ -83,27 +84,38 @@ class ExamViewModel : ViewModel() {
             }
             fetch(rounds, target, forceRefresh)
             if (_state.value.fromCache) refreshInBackground()
+            // 手动刷新时日历里的其他轮次也跟着更新
+            if (forceRefresh) gather(maxAge = 0)
         }
     }
 
     private var gatherJob: Job? = null
 
-    /** 切到日历时把其余轮次也读进来：有快照用快照，没有的向教务要；读到一轮显示一轮。 */
-    fun gatherAll() {
+    /**
+     * 日历要把其余轮次也读进来：有快照先用快照，没有的向教务要，读到一轮显示一轮。
+     * 之后再整体更新一遍（半小时内查过就不重复），快照里是空的那几轮才不会一直空着。
+     */
+    fun gatherAll() = gather(ExamSync.MAX_AGE)
+
+    private fun gather(maxAge: Long) {
         if (gatherJob?.isActive == true) return
         gatherJob = viewModelScope.launch {
             val rounds = _state.value.rounds.ifEmpty { (repo.examRounds() as? Outcome.Ok)?.data.orEmpty() }
             val missing = rounds.filter { it.code !in _state.value.byRound }
-            if (missing.isEmpty()) return@launch
-            _state.update { it.copy(gathering = true) }
-            missing.forEach { r ->
-                when (val e = repo.exams(r.code)) {
-                    is Outcome.Ok -> keep(r.code, e.data)
-                    is Outcome.Empty -> keep(r.code, emptyList())
-                    is Outcome.Error -> Unit
-                }
+            if (missing.isNotEmpty()) {
+                _state.update { it.copy(gathering = true) }
+                read(missing)
+                _state.update { it.copy(gathering = false) }
             }
-            _state.update { it.copy(gathering = false) }
+            if (repo.syncExams(maxAge)) read((repo.examRounds() as? Outcome.Ok)?.data.orEmpty())
+        }
+    }
+
+    private suspend fun read(rounds: List<Option>) = rounds.forEach { r ->
+        when (val e = repo.exams(r.code)) {
+            is Outcome.Ok -> keep(r.code, e.data)
+            is Outcome.Empty -> keep(r.code, emptyList())
+            is Outcome.Error -> Unit
         }
     }
 

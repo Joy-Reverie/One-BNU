@@ -17,7 +17,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.ui.unit.Dp
@@ -101,6 +103,7 @@ import io.github.joyreverie.onebnu.ui.glass.ChromeInsets
 import io.github.joyreverie.onebnu.ui.glass.EdgeFade
 import io.github.joyreverie.onebnu.ui.glass.HighRefreshEffect
 import io.github.joyreverie.onebnu.ui.glass.GLASS_TAB_BAR_SPACE
+import io.github.joyreverie.onebnu.ui.glass.GLASS_TAB_RAIL_SPACE
 import io.github.joyreverie.onebnu.ui.glass.GlassTab
 import io.github.joyreverie.onebnu.ui.glass.GlassTabBar
 import io.github.joyreverie.onebnu.ui.glass.LocalChrome
@@ -111,8 +114,6 @@ import io.github.joyreverie.onebnu.ui.glass.backdropSource
 import io.github.joyreverie.onebnu.ui.glass.rememberBackdrop
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.NavigationRailDefaults
-import androidx.compose.ui.graphics.Color
 
 object Routes {
     const val LOGIN = "login"
@@ -170,7 +171,7 @@ object Routes {
 /** [icon] 是未选中时的线框图标，[selectedIcon] 是选中时放在实心圆里的实心图标。 */
 internal data class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
-/** NavigationRail 的标准宽度，用于把可用宽度从屏宽里扣掉。 */
+/** NavigationRail 的标准宽度，用于把可用宽度从屏宽里扣掉；玻璃侧栏用 [GLASS_TAB_RAIL_SPACE]。 */
 private const val RAIL_WIDTH = 80
 
 /**
@@ -254,6 +255,8 @@ fun OneBnuRoot(windowSizeClass: WindowSizeClass) {
             // 四个页签自己给底栏留位置，不再由外层按「底栏在不在」动态加内边距：
             // 否则从首页打开网页等详情页时底栏一消失，正在淡出的首页瞬间变高、滚动位置被夹回去，看着像先跳一下再开页面。
             val glass = LocalGlass.current != null
+            // 玻璃侧栏与底栏一样浮在页面上，由页签自己让出左边
+            val glassRail = glass && screen.useNavRail
             val navHeight = if (glass) GLASS_TAB_BAR_SPACE else BOTTOM_NAV_HEIGHT
             val tabBarSpace = if (screen.useNavRail) {
                 // 玻璃风格没有实色底，内容停在手势条上方会被切出一道硬边，让它滚到屏幕底
@@ -283,11 +286,11 @@ fun OneBnuRoot(windowSizeClass: WindowSizeClass) {
                             },
                         )
                     }
-                    composable(Routes.HOME) { TabPage(tabBarSpace) { HomeScreen(nav) } }
-                    composable(Routes.SCHEDULE) { TabPage(tabBarSpace) { ScheduleScreen() } }
-                    composable(Routes.GRADE) { TabPage(tabBarSpace) { GradeScreen() } }
+                    composable(Routes.HOME) { TabPage(tabBarSpace, glassRail) { HomeScreen(nav) } }
+                    composable(Routes.SCHEDULE) { TabPage(tabBarSpace, glassRail) { ScheduleScreen() } }
+                    composable(Routes.GRADE) { TabPage(tabBarSpace, glassRail) { GradeScreen() } }
                     composable(Routes.PROFILE) {
-                        TabPage(tabBarSpace) {
+                        TabPage(tabBarSpace, glassRail) {
                             ProfileScreen(
                                 nav = nav,
                                 onSignedOut = {
@@ -304,10 +307,10 @@ fun OneBnuRoot(windowSizeClass: WindowSizeClass) {
             Box(Modifier.fillMaxSize()) {
                 // 宽屏 / 横屏用侧边导航：横屏时底部栏会吃掉本就紧张的高度。
                 // 这条分支没有 Scaffold，背景要自己铺，否则会透出系统窗口底色（深色模式下就是一片白）。
-                if (showNav && screen.useNavRail) {
+                // 玻璃风格不走这里：侧栏浮在同一棵树上，进出详情页时页面不重建、侧栏滑出滑回，和竖屏一致。
+                if (showNav && screen.useNavRail && !glass) {
                     Row(Modifier.fillMaxSize().appBackground()) {
                         NavigationRail(
-                            containerColor = if (glass) Color.Transparent else NavigationRailDefaults.ContainerColor,
                             modifier = Modifier.windowInsetsPadding(
                                 WindowInsets.safeDrawing.only(
                                     WindowInsetsSides.Start + WindowInsetsSides.Vertical,
@@ -338,8 +341,7 @@ fun OneBnuRoot(windowSizeClass: WindowSizeClass) {
                                     .weight(1f)
                                     .windowInsetsPadding(
                                         WindowInsets.safeDrawing.only(
-                                            WindowInsetsSides.End +
-                                                if (glass) WindowInsetsSides.Top else WindowInsetsSides.Vertical,
+                                            WindowInsetsSides.End + WindowInsetsSides.Vertical,
                                         ),
                                     ),
                             )
@@ -348,27 +350,48 @@ fun OneBnuRoot(windowSizeClass: WindowSizeClass) {
                 } else {
                     Box(Modifier.fillMaxSize().appBackground()) {
                         // 详情页没有底栏，不录画面；网页也就不会被画进玻璃里
-                        graph(Modifier.fillMaxSize().backdropSource(backdrop.takeIf { showNav }))
-                        if (glass && showNav) {
+                        // 侧栏底下没有内容经过，也不用录
+                        graph(Modifier.fillMaxSize().backdropSource(backdrop.takeIf { showNav && !glassRail }))
+                        if (glass && showNav && !glassRail) {
                             EdgeFade(tabBarSpace + 14.dp, top = false, Modifier.align(Alignment.BottomCenter))
                         }
-                        // 底栏浮在页面之上；进出详情页时滑出 / 滑回，不改变下面页面的尺寸
-                        AnimatedVisibility(
-                            visible = showNav,
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                            enter = slideInVertically(tween(260)) { it } + fadeIn(tween(260)),
-                            exit = slideOutVertically(tween(220)) { it } + fadeOut(tween(220)),
-                        ) {
-                            if (glass) {
+                        if (glassRail) {
+                            AnimatedVisibility(
+                                visible = showNav,
+                                modifier = Modifier.align(Alignment.CenterStart),
+                                enter = slideInHorizontally(tween(260)) { -it } + fadeIn(tween(260)),
+                                exit = slideOutHorizontally(tween(220)) { -it } + fadeOut(tween(220)),
+                            ) {
                                 GlassTabBar(
                                     tabs = GLASS_TABS,
                                     selectedIndex = TABS.indexOfFirst { it.route == current },
                                     onSelect = { onTab(TABS[it]) },
-                                    backdrop = backdrop.takeIf { showNav },
-                                    modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
+                                    backdrop = null,
+                                    modifier = Modifier.windowInsetsPadding(
+                                        WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical),
+                                    ),
+                                    vertical = true,
                                 )
-                            } else {
-                                CircleTabBar(current, onTab)
+                            }
+                        } else {
+                            // 底栏浮在页面之上；进出详情页时滑出 / 滑回，不改变下面页面的尺寸
+                            AnimatedVisibility(
+                                visible = showNav,
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                                enter = slideInVertically(tween(260)) { it } + fadeIn(tween(260)),
+                                exit = slideOutVertically(tween(220)) { it } + fadeOut(tween(220)),
+                            ) {
+                                if (glass) {
+                                    GlassTabBar(
+                                        tabs = GLASS_TABS,
+                                        selectedIndex = TABS.indexOfFirst { it.route == current },
+                                        onSelect = { onTab(TABS[it]) },
+                                        backdrop = backdrop.takeIf { showNav },
+                                        modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
+                                    )
+                                } else {
+                                    CircleTabBar(current, onTab)
+                                }
                             }
                         }
                     }
@@ -431,20 +454,32 @@ private fun CircleTabBar(current: String?, onTab: (Tab) -> Unit) {
 /**
  * 页签页面：底部留出底栏的高度，内容不被浮在上面的底栏挡住。
  * 玻璃风格里内容要从底栏底下滚过去，高度改经 [LocalChrome] 交给页面自己加进滚动区的内边距。
+ * [rail]：左侧浮着玻璃侧栏，让出它的宽度，并把剩下的可用宽度告诉下游，限宽居中才不会被顶偏。
  */
 @Composable
-private fun TabPage(bottom: Dp, content: @Composable () -> Unit) {
+private fun TabPage(bottom: Dp, rail: Boolean, content: @Composable () -> Unit) {
     if (LocalGlass.current == null) {
         Box(Modifier.fillMaxSize().padding(bottom = bottom)) { content() }
         return
     }
     val statusBar = if (LocalSystemBarsHandled.current) 0.dp
     else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val screen = LocalScreenInfo.current
     CompositionLocalProvider(
         LocalChrome provides ChromeInsets(top = statusBar, bottom = bottom),
         LocalContentColor provides MaterialTheme.colorScheme.onBackground,
+        LocalScreenInfo provides if (rail) screen.shrunkBy(GLASS_TAB_RAIL_SPACE.value.toInt()) else screen,
     ) {
-        Box(Modifier.fillMaxSize()) {
+        Box(
+            if (rail) {
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                    .padding(start = GLASS_TAB_RAIL_SPACE)
+            } else {
+                Modifier.fillMaxSize()
+            },
+        ) {
             content()
             // 没有顶栏的页面（首页、我的）滚到状态栏底下时渐隐，不和时间、电量叠在一起
             if (statusBar > 0.dp) EdgeFade(statusBar + 10.dp, top = true)

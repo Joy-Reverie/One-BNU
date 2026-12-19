@@ -9,11 +9,13 @@ import io.github.joyreverie.onebnu.data.model.PersonalEvent
 import io.github.joyreverie.onebnu.data.model.Schedule
 import io.github.joyreverie.onebnu.data.model.Term
 import io.github.joyreverie.onebnu.data.repo.AcademicRepository.Outcome
+import io.github.joyreverie.onebnu.data.repo.ExamSyncState
 import io.github.joyreverie.onebnu.data.repo.SessionRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -41,6 +43,8 @@ data class ScheduleUiState(
     val today: LocalDate = LocalDate.now(),
     /** 设置里的「显示非本周课程」：把别的周的课洗淡画进本周空着的格子。 */
     val showOtherWeeks: Boolean = false,
+    /** 课表里的考试查得怎么样了；没打开「考试加入课程表」时为 null。 */
+    val examSync: ExamSyncState? = null,
 ) {
     /** 当前显示这一周里，周一到周日的日期。 */
     val weekDates: List<LocalDate>
@@ -75,6 +79,10 @@ class ScheduleViewModel : ViewModel() {
             settings.periodTimesFlow.collect { _state.value = _state.value.copy(periodTimes = it) }
         }
         viewModelScope.launch {
+            combine(repo.examSyncState, settings.examsInScheduleFlow) { sync, on -> sync.takeIf { on } }
+                .collect { _state.value = _state.value.copy(examSync = it) }
+        }
+        viewModelScope.launch {
             settings.showOtherWeeksFlow.collect { _state.value = _state.value.copy(showOtherWeeks = it) }
         }
     }
@@ -101,8 +109,16 @@ class ScheduleViewModel : ViewModel() {
             val before = _state.value
             fetch(term, forceRefresh = true)
             if (_state.value.error != null) {
-                // 后台失败：把缓存内容和提示原样放回去
-                _state.value = before.copy(refreshing = false)
+                // 后台失败：把缓存内容和提示原样放回去。日程、考试和设置是另外几路实时送进来的，
+                // 刷新期间可能已经变了，要留着新的，否则刚加进来的考试会跟着一起被还原掉
+                val now = _state.value
+                _state.value = before.copy(
+                    refreshing = false,
+                    events = now.events,
+                    examSync = now.examSync,
+                    periodTimes = now.periodTimes,
+                    showOtherWeeks = now.showOtherWeeks,
+                )
             } else {
                 // 别把用户正在看的那一周拽回本周 —— 现在周次由分页决定
                 _state.value = _state.value.copy(
@@ -191,6 +207,11 @@ class ScheduleViewModel : ViewModel() {
 
     fun setWeek(w: Int) {
         _state.value = _state.value.copy(week = w.coerceIn(1, _state.value.maxWeek))
+    }
+
+    /** 打开了「考试加入课程表」就顺便查考试，不用先去考试页点一次；刚查过、正在查时什么都不做。 */
+    fun syncExams() {
+        if (settings.examsInSchedule) repo.syncExamsInBackground()
     }
 
     /** 回到前台：跨过零点的话「今天」和「本周」都要重算，不然放一夜的进程第二天还标着昨天。 */

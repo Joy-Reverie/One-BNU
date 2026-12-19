@@ -47,6 +47,9 @@ class ScreenInfo(
     /** 宽屏用侧边导航栏取代底部栏，避免横屏时底部栏吃掉本就紧张的高度。 */
     val useNavRail: Boolean get() = isExpanded || (isLandscape && widthDp >= 600)
 
+    /** 横屏且足够宽（典型：平板横屏）：卡片排成两列，或左右分两栏。竖屏再宽也还是上下排。 */
+    val twoPane: Boolean get() = isExpanded && isLandscape
+
     /** 正文内容的最大宽度：超宽屏上不让文字铺满整行，否则一行太长很难读。 */
     val contentMaxWidth: Dp
         get() = when {
@@ -112,14 +115,17 @@ fun isLandscape(): Boolean =
  * 大屏上不把行拉满整幅屏宽 —— 一行文字过长很难扫读。
  * 做法是把多出来的宽度平分成左右留白，列表本身仍然是全宽的，
  * 这样滚动条和惯性滑动区域不会缩到中间一条，手感正常。
+ *
+ * [maxWidth] 给两列、分栏的页面放宽用，见 [PANES_MAX_WIDTH]。
  */
 @Composable
 fun ScreenInfo.listPadding(
     top: Dp = 16.dp,
     bottom: Dp = 16.dp,
+    maxWidth: Dp = contentMaxWidth,
 ): androidx.compose.foundation.layout.PaddingValues {
-    val side = if (contentMaxWidth != Dp.Unspecified && widthDp.dp > contentMaxWidth) {
-        ((widthDp.dp - contentMaxWidth) / 2).coerceAtLeast(gutter)
+    val side = if (maxWidth != Dp.Unspecified && widthDp.dp > maxWidth) {
+        ((widthDp.dp - maxWidth) / 2).coerceAtLeast(gutter)
     } else {
         gutter
     }
@@ -129,6 +135,9 @@ fun ScreenInfo.listPadding(
         start = side, end = side, top = top + chrome.top, bottom = bottom + chrome.bottom,
     )
 }
+
+/** 两列或左右分栏时整块内容的最大宽度。 */
+val PANES_MAX_WIDTH = 1200.dp
 
 /** 非滚动内容用：限制最大宽度并居中。 */
 @Composable

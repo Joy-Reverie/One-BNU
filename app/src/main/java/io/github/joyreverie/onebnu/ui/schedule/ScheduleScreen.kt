@@ -54,6 +54,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import io.github.joyreverie.onebnu.data.repo.ExamSyncState
+import io.github.joyreverie.onebnu.ui.components.CacheBanner
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -127,7 +129,10 @@ private val DAY_LABELS = listOf("一", "二", "三", "四", "五", "六", "日")
 @Composable
 fun ScheduleScreen(vm: ScheduleViewModel = viewModel()) {
     val s by vm.state.collectAsState()
-    OnResumed { vm.onResumed() }
+    OnResumed {
+        vm.onResumed()
+        vm.syncExams()
+    }
     var selected by remember { mutableStateOf<SelectedSlot?>(null) }
     var weekMenu by remember { mutableStateOf(false) }
     // 双指缩放：改的是行高（字号跟一半），松手时记住
@@ -241,6 +246,8 @@ fun ScheduleScreen(vm: ScheduleViewModel = viewModel()) {
             Column(Modifier.fillMaxSize()) {
                 // 课表不显示「为本地缓存」：一个学期里课表基本不变，这行提示天天挂着只是噪音。
                 // 成绩和考试安排会随时出新的，那两页才需要。后台刷新照常在跑。
+                // 例外是考试加进了课表、却没能从教务查到最新的：不说明的话会让人以为没有考试。
+                ExamSyncBanner(s.examSync, vm::syncExams)
                 Box(Modifier.weight(1f)) {
                     when {
                         s.loading -> LoadingBox("正在加载课表…")
@@ -297,6 +304,25 @@ fun ScheduleScreen(vm: ScheduleViewModel = viewModel()) {
             onDelete = { store.delete(it.id); adding = false; editing = null },
         )
     }
+}
+
+/** 课表里的考试没能更新时的一行说明，点一下重试；查到了就自己消失。 */
+@Composable
+internal fun ExamSyncBanner(sync: ExamSyncState?, onRetry: () -> Unit) {
+    if (sync?.failed != true) return
+    CacheBanner(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(enabled = !sync.running, onClickLabel = "重试", onClick = onRetry),
+        refreshing = sync.running,
+        text = when {
+            sync.running -> "正在更新考试信息…"
+            sync.hasLocal -> "考试信息为本地缓存，需连接校园网更新"
+            else -> "未能获取考试信息，需连接校园网更新"
+        },
+    )
 }
 
 /** 点开的课：连同点它时看的是第几周，详情里据此标出那一周的老师。 */

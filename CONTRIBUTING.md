@@ -65,7 +65,7 @@ adb shell am start -n $P/.widget.AutoUpdatePreviewActivity --es version 1.0.0  #
 - `--es color INDIGO`：色系，取 `ColorTheme` 的名字
 - `--es tier refract|blur|plain`：在新系统上查看旧系统的玻璃降级效果，只在这次进程里有效
 
-「新功能推荐」弹窗（`ui/update/WhatsNewPrompt.kt`）只在覆盖安装后弹一次。要再看一遍，先连续装两次，再删掉 `onebnu_announcement.xml` 里对应的已读标记。以后有新功能要推荐时换掉 `WHATS_NEW_ID`。
+「新功能推荐」弹窗（`ui/update/WhatsNewPrompt.kt`）只在覆盖安装后弹一次，从 2627s1.30 及以前的任何版本升上来都会弹；全新安装的当场记为看过。要再看一遍，先连续装两次，再删掉 `onebnu_announcement.xml` 里对应的已读标记。以后有新功能要推荐时换掉 `WHATS_NEW_ID`。
 
 ## 界面风格
 

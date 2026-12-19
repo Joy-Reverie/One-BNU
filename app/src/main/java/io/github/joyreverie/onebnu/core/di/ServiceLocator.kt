@@ -161,8 +161,8 @@ object ServiceLocator {
     }
 
     /**
-     * 打开或关闭「考试加入课程表」。打开时顺便把各轮考试都查一遍（有缓存用缓存），
-     * 不必先去考试页逐轮点开；小组件与提醒立即跟着变。
+     * 打开或关闭「考试加入课程表」。打开时顺便把各轮考试都查一遍（先用缓存，再向教务要新的），
+     * 不必先去考试页逐轮点开；小组件与提醒立即跟着变。之后每次进课表页也会查，见 ScheduleViewModel。
      */
     fun setExamsInSchedule(on: Boolean) {
         current.settings.examsInSchedule = on
