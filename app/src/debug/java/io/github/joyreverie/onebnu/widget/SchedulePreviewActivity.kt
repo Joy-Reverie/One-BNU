@@ -4,7 +4,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -23,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import java.time.LocalTime
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.joyreverie.onebnu.core.di.ServiceLocator
@@ -39,7 +37,7 @@ import io.github.joyreverie.onebnu.ui.schedule.CourseDetail
 import io.github.joyreverie.onebnu.ui.schedule.SchedulePager
 import io.github.joyreverie.onebnu.ui.schedule.ScheduleLayout
 import io.github.joyreverie.onebnu.ui.schedule.ScheduleUiState
-import io.github.joyreverie.onebnu.ui.schedule.ZoomHint
+import io.github.joyreverie.onebnu.ui.schedule.ZoomHintHost
 import io.github.joyreverie.onebnu.ui.schedule.rememberMinuteClock
 import io.github.joyreverie.onebnu.ui.theme.OneBnuTheme
 import io.github.joyreverie.onebnu.ui.theme.ProvideScreenInfo
@@ -134,7 +132,7 @@ class SchedulePreviewActivity : ComponentActivity() {
                         },
                     ) { padding ->
                         Column(Modifier.fillMaxSize().padding(padding)) {
-                            Box(Modifier.weight(1f)) {
+                            ZoomHintHost(hint, zoom, 88.dp, Modifier.weight(1f)) {
                             SchedulePager(
                                 schedule = state.schedule!!,
                                 state = state.copy(week = week),
@@ -146,7 +144,6 @@ class SchedulePreviewActivity : ComponentActivity() {
                                 onEventClick = { editing = it },
                                 clock = clock,
                             )
-                            ZoomHint(hint, zoom, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
                             }
                         }
                     }

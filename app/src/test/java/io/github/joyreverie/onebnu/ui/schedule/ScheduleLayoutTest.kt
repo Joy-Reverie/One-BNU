@@ -229,10 +229,12 @@ class ScheduleLayoutTest {
     }
 
     @Test
-    fun `缩放提示的刻度两头到底，原大小落在中间附近`() {
+    fun `缩放提示的刻度两头到底，原大小在正中`() {
         assertEquals(0f, ScheduleLayout.zoomFraction(ScheduleLayout.ZOOM_MIN), 1e-4f)
         assertEquals(1f, ScheduleLayout.zoomFraction(ScheduleLayout.ZOOM_MAX), 1e-4f)
-        assertEquals(0.465f, ScheduleLayout.zoomFraction(1f), 1e-2f)
+        assertEquals(0.5f, ScheduleLayout.zoomFraction(1f), 1e-4f)
+        assertEquals(0.25f, ScheduleLayout.zoomFraction(0.8f), 1e-4f)
+        assertEquals(0.75f, ScheduleLayout.zoomFraction(1.4f), 1e-4f)
         assertEquals("超出范围时停在两头", 1f, ScheduleLayout.zoomFraction(9f), 1e-4f)
     }
 }

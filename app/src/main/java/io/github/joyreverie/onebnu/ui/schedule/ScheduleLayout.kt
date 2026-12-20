@@ -1,6 +1,5 @@
 package io.github.joyreverie.onebnu.ui.schedule
 
-import kotlin.math.ln
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -48,8 +47,11 @@ object ScheduleLayout {
 
     fun clampZoom(zoom: Float): Float = zoom.coerceIn(ZOOM_MIN, ZOOM_MAX)
 
-    /** 倍数在可缩放范围里的位置（0 到 1）。按对数算，放大一倍和缩小一半走的距离相同，100% 落在中间附近。 */
-    fun zoomFraction(zoom: Float): Float = ln(clampZoom(zoom) / ZOOM_MIN) / ln(ZOOM_MAX / ZOOM_MIN)
+    /** 倍数在刻度条上的位置（0 到 1）：100% 固定在正中，缩小占左半边、放大占右半边。 */
+    fun zoomFraction(zoom: Float): Float {
+        val z = clampZoom(zoom)
+        return if (z < 1f) 0.5f * (z - ZOOM_MIN) / (1f - ZOOM_MIN) else 0.5f + 0.5f * (z - 1f) / (ZOOM_MAX - 1f)
+    }
 
     /** 字号随缩放变化，但幅度只取一半并限制范围：放大到 1.8 倍时字不至于过大，缩到 0.6 倍时仍可读。 */
     fun fontScale(zoom: Float): Float = (1f + (clampZoom(zoom) - 1f) * 0.5f).coerceIn(0.85f, 1.3f)

@@ -238,7 +238,7 @@ fun ScheduleScreen(vm: ScheduleViewModel = viewModel()) {
         },
         underBottom = true,
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        ZoomHintHost(zoomHint, zoom, LocalChrome.current.bottom + 20.dp, Modifier.fillMaxSize().padding(padding)) {
             Column(Modifier.fillMaxSize()) {
                 // 课表不显示「为本地缓存」：一个学期里课表基本不变，这行提示天天挂着只是噪音。
                 // 成绩和考试安排会随时出新的，那两页才需要。后台刷新照常在跑。
@@ -277,7 +277,6 @@ fun ScheduleScreen(vm: ScheduleViewModel = viewModel()) {
                     }
                 }
             }
-            ZoomHint(zoomHint, zoom, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalChrome.current.bottom + 4.dp))
         }
     }
 
