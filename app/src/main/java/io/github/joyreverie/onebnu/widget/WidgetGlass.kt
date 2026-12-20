@@ -9,6 +9,7 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import io.github.joyreverie.onebnu.core.store.ColorTheme
+import io.github.joyreverie.onebnu.ui.glass.rimStops
 import kotlin.math.min
 import kotlin.math.sqrt
 
@@ -71,17 +72,19 @@ internal object WidgetGlass {
 
     private fun rim(canvas: Canvas, box: RectF, radius: Float, dark: Boolean, thick: Boolean) {
         val white = 0xFFFFFFFF.toInt()
-        val bright = if (dark) 0.62f else 1f
-        val dim = if (dark) 0.14f else 0.50f
+        val bright = if (dark) 0.42f else 1f
+        val side = if (dark) 0.20f else 0.66f
         fun ring(inset: Float, width: Float, strength: Float) {
             val r = RectF(box).apply { inset(inset + width / 2, inset + width / 2) }
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = width
+                // 与应用里的高光边同一个道理：上下两条长边各自匀着亮，只在圆角里过渡到两侧
+                val (from, to) = rimStops(r.height(), radius)
                 shader = LinearGradient(
-                    r.left, r.top, r.right, r.bottom,
-                    intArrayOf(alpha(white, bright * strength), alpha(white, dim * strength), alpha(white, dim * strength), alpha(white, bright * 0.8f * strength)),
-                    floatArrayOf(0f, 0.38f, 0.66f, 1f), Shader.TileMode.CLAMP,
+                    0f, r.top, 0f, r.bottom,
+                    intArrayOf(alpha(white, bright * strength), alpha(white, side * strength), alpha(white, side * strength), alpha(white, bright * 0.6f * strength)),
+                    floatArrayOf(0f, from, to, 1f), Shader.TileMode.CLAMP,
                 )
             }
             val corner = (radius - inset - width / 2).coerceAtLeast(0f)

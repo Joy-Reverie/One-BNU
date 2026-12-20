@@ -9,8 +9,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -49,7 +51,7 @@ private const val MINUTE_MS = 60_000L
 /**
  * 今天这一列上的「现在」指针。
  *
- * 指针以上到网格顶端蒙一层页面底色，把已经上过的课洗淡；指针本体是一条主色细线，
+ * 指针本体是一条主色细线，已经上过的课由 [washPast] 洗淡；
  * 左端一枚带光晕的圆点。纵向位置用 [PeriodMapper.nowPosition]：上课时按这一节的起止线性落位，
  * 下课铃响正好到这一行下沿；课间不论长短都停在两节的分界线上（不像日程那样把短课间并进前一节，
  * 否则下课后指针还在那一行里往下爬，像没下课），第一节之前停在顶端、最后一节之后停在底端。
@@ -65,14 +67,11 @@ internal fun NowIndicator(
 ) {
     val line = MaterialTheme.colorScheme.primary
     val ring = MaterialTheme.colorScheme.surface
-    // 深色下页面底色更暗，同样的透明度洗淡效果更强，稍微收一点
-    val wash = MaterialTheme.colorScheme.background.copy(alpha = if (LocalDarkTheme.current) 0.48f else 0.55f)
     Box(
         modifier.drawBehind {
             val stroke = LINE_WIDTH.toPx()
             val rows = PeriodMapper.nowPosition(clock.value, periodTimes)
             val y = (rows * rowHeight.toPx()).coerceIn(stroke / 2, (size.height - stroke / 2).coerceAtLeast(stroke / 2))
-            if (y > stroke) drawRect(wash, size = Size(size.width, y))
 
             val inset = 1.5.dp.toPx()
             val r = DOT_RADIUS.toPx()
@@ -83,6 +82,31 @@ internal fun NowIndicator(
             drawCircle(line, radius = r, center = Offset(cx, y))
         },
     )
+}
+
+/**
+ * 给今天的一格蒙一层页面底色，只盖到「现在」为止：上过的课洗淡，正在上的课盖一半。
+ * 逐格盖而不是整列盖，空着的地方才不会跟着发白。[top] 是这一格上沿离网格顶端的距离。
+ */
+@Composable
+internal fun Modifier.washPast(
+    clock: State<LocalTime>,
+    periodTimes: List<String>,
+    rowHeight: Dp,
+    top: Dp,
+    radius: Dp,
+): Modifier {
+    // 深色下页面底色更暗，同样的透明度洗淡效果更强，稍微收一点
+    val wash = MaterialTheme.colorScheme.background.copy(alpha = if (LocalDarkTheme.current) 0.48f else 0.55f)
+    return drawWithContent {
+        drawContent()
+        val past = PeriodMapper.nowPosition(clock.value, periodTimes) * rowHeight.toPx() - top.toPx()
+        if (past > 0f) {
+            clipRect(bottom = past.coerceAtMost(size.height)) {
+                drawRoundRect(wash, cornerRadius = CornerRadius(radius.toPx()))
+            }
+        }
+    }
 }
 
 private val LINE_WIDTH = 2.dp

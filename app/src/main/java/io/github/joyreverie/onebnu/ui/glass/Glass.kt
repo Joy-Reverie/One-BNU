@@ -102,8 +102,9 @@ class GlassStyle(
     val tint: Color,
     /** [GlassTier.PLAIN] 下代替它的底色，几乎不透明。 */
     val solidTint: Color,
-    /** 高光边：左上亮、中段暗、右下回亮一点，像光从左上打过来。 */
+    /** 高光边：迎光的一边 [rimBright]，背光的一边回亮一点 [rimReturn]，两侧 [rimSide]；圆形上与光垂直的两处最暗 [rimDim]。 */
     val rimBright: Color,
+    val rimSide: Color,
     val rimDim: Color,
     val rimReturn: Color,
     /** 玻璃外沿的一圈淡影，浅色下没有它边界会化在背景里。 */
@@ -251,10 +252,47 @@ fun Modifier.glassTank(radius: Dp): Modifier {
     }
 }
 
-/** 高光边的画刷，尺寸不变就不重建。 */
+/** 高光顺着哪个方向由亮到暗。 */
+internal enum class RimAxis {
+    /** 从上到下：绝大多数长条与卡片。 */
+    DOWN,
+
+    /** 从左到右：竖着的胶囊（侧栏）。 */
+    ACROSS,
+
+    /** 从左上到右下：圆形。 */
+    DIAGONAL,
+    ;
+
+    companion object {
+        /**
+         * 高光该由边的**朝向**决定，同一条直边从头到尾一样亮。整块按对角线渐变只有圆形是对的：
+         * 长条的对角线几乎是平的，会画成两头亮、中间暗，看着像中间被捏窄了一截。
+         * 所以长条一律横着穿过短边，让两条长边各自匀着亮。
+         */
+        fun of(area: Size, radius: Float): RimAxis {
+            val short = area.minDimension
+            val capsule = radius >= short * 0.48f
+            return when {
+                capsule && area.maxDimension < short * 1.15f -> DIAGONAL
+                capsule && area.height > area.width -> ACROSS
+                else -> DOWN
+            }
+        }
+    }
+}
+
+/** 高光只在圆角那一段里过渡，直边上保持不变；返回圆角结束、另一头圆角开始的位置（0..1）。 */
+internal fun rimStops(length: Float, radius: Float): Pair<Float, Float> {
+    if (length <= 0f) return 0.5f to 0.5f
+    val corner = (radius / length).coerceIn(0.02f, 0.5f)
+    return corner to 1f - corner
+}
+
+/** 高光边的画刷，大小不变就不重建。 */
 internal class Rim(
-    glass: GlassStyle,
-    private val size: Size,
+    private val glass: GlassStyle,
+    size: Size,
     private val radius: Float,
     private val width: Float,
     /** 再往里画一圈由亮到无的弧面反光，像厚玻璃的倒角；给浮起的按钮用，卡片不用。 */
@@ -262,23 +300,47 @@ internal class Rim(
     /** 倒角反光的深浅；矮小的控件收一点，免得压到字。 */
     private val depth: Float = 1f,
 ) {
-    private val edge = glass.edge
-    private val bevel = Brush.linearGradient(
-        0f to Color.White.copy(alpha = if (glass.dark) 0.30f else 0.95f),
-        0.34f to glass.glow.copy(alpha = if (glass.dark) 0.16f else 0.50f),
-        0.70f to glass.glow.copy(alpha = if (glass.dark) 0.10f else 0.62f),
-        1f to Color.White.copy(alpha = if (glass.dark) 0.22f else 0.95f),
-        start = Offset.Zero,
-        end = Offset(size.width, size.height),
-    )
-    private val light = Brush.linearGradient(
-        0f to glass.rimBright,
-        0.38f to glass.rimDim,
-        0.68f to glass.rimDim,
-        1f to glass.rimReturn,
-        start = Offset.Zero,
-        end = Offset(size.width, size.height),
-    )
+    private class Brushes(val area: Size, val light: Brush, val bevel: Brush, val round: Boolean)
+
+    private var brushes = build(size, radius)
+
+    private fun build(area: Size, radius: Float): Brushes {
+        val dark = glass.dark
+        val axis = RimAxis.of(area, radius)
+        if (axis == RimAxis.DIAGONAL) {
+            val end = Offset(area.width, area.height)
+            return Brushes(
+                area,
+                Brush.linearGradient(
+                    0f to glass.rimBright, 0.38f to glass.rimDim, 0.68f to glass.rimDim, 1f to glass.rimReturn,
+                    start = Offset.Zero, end = end,
+                ),
+                Brush.linearGradient(
+                    0f to Color.White.copy(alpha = if (dark) 0.30f else 0.95f),
+                    0.34f to glass.glow.copy(alpha = if (dark) 0.16f else 0.50f),
+                    0.70f to glass.glow.copy(alpha = if (dark) 0.10f else 0.62f),
+                    1f to Color.White.copy(alpha = if (dark) 0.22f else 0.95f),
+                    start = Offset.Zero, end = end,
+                ),
+                round = true,
+            )
+        }
+        val across = axis == RimAxis.ACROSS
+        val (from, to) = rimStops(if (across) area.width else area.height, radius)
+        val end = if (across) Offset(area.width, 0f) else Offset(0f, area.height)
+        fun along(bright: Color, side: Color, back: Color) =
+            Brush.linearGradient(0f to bright, from to side, to to side, 1f to back, start = Offset.Zero, end = end)
+        return Brushes(
+            area,
+            along(glass.rimBright, glass.rimSide, glass.rimReturn),
+            along(
+                Color.White.copy(alpha = if (dark) 0.20f else 0.90f),
+                lerp(glass.glow, Color.White, 0.5f).copy(alpha = if (dark) 0.11f else 0.55f),
+                lerp(glass.glow, Color.White, 0.5f).copy(alpha = if (dark) 0.13f else 0.70f),
+            ),
+            round = false,
+        )
+    }
 
     /**
      * [area] 是这一圈所在的大小，默认就是当前画布。会变形的滑块直接按此刻的大小和圆角描，
@@ -287,28 +349,33 @@ internal class Rim(
     fun draw(scope: DrawScope, area: Size = scope.size, radius: Float = this.radius) = with(scope) {
         val size = area
         if (size.width <= width * 2 || size.height <= width * 2) return@with
+        // 高光的过渡贴着圆角走，滑块变形时要跟着重算，否则下缘的亮边会落在外面
+        if (brushes.area != size) brushes = build(size, radius)
         // 淡影和高光走同一条线、都贴着外沿：高光暗下去的那一段由淡影接住轮廓，不会看出内外两圈
         val at = Offset(width / 2, width / 2)
         val box = Size(size.width - width, size.height - width)
         val corner = CornerRadius((radius - width / 2).coerceAtLeast(0f))
         if (bezel) drawBevel(this, size, radius)
-        drawRoundRect(edge, at, box, corner, style = Stroke(width))
-        drawRoundRect(light, at, box, corner, style = Stroke(width))
+        drawRoundRect(glass.edge, at, box, corner, style = Stroke(width))
+        drawRoundRect(brushes.light, at, box, corner, style = Stroke(width))
     }
 
     private fun drawBevel(scope: DrawScope, size: Size, radius: Float) = with(scope) {
         val rings = 5
+        // 长边上整条都是匀的，倒角要收薄：一线亮边加一点柔光；照圆形那样厚会像套了个框
+        val step = if (brushes.round) 1.15f else 0.80f
+        val full = if (brushes.round) 0.75f else 0.62f
         for (i in 0 until rings) {
-            val inset = width * (1.4f + i * 1.15f)
+            val inset = width * ((if (brushes.round) 1.4f else 1.2f) + i * step)
             if (size.width <= inset * 2 || size.height <= inset * 2) return@with
             val k = 1f - i / rings.toFloat()
             drawRoundRect(
-                bevel,
+                brushes.bevel,
                 Offset(inset, inset),
                 Size(size.width - inset * 2, size.height - inset * 2),
                 CornerRadius((radius - inset).coerceAtLeast(0f)),
-                style = Stroke(width * 1.2f),
-                alpha = k * k * 0.75f * depth,
+                style = Stroke(width * (step + 0.05f)),
+                alpha = k * k * full * depth,
             )
         }
     }
@@ -334,6 +401,7 @@ fun Modifier.glassRim(radius: Dp, strength: Float = 1f): Modifier {
 private fun GlassStyle.scaled(k: Float) = GlassStyle(
     tier, dark, glow, ambient, tint, solidTint,
     rimBright.copy(alpha = rimBright.alpha * k),
+    rimSide.copy(alpha = rimSide.alpha * k),
     rimDim.copy(alpha = rimDim.alpha * k),
     rimReturn.copy(alpha = rimReturn.alpha * k),
     edge.copy(alpha = edge.alpha * k),

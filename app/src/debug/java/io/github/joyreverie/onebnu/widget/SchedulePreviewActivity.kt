@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import java.time.LocalTime
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.joyreverie.onebnu.core.di.ServiceLocator
@@ -38,6 +39,7 @@ import io.github.joyreverie.onebnu.ui.schedule.CourseDetail
 import io.github.joyreverie.onebnu.ui.schedule.SchedulePager
 import io.github.joyreverie.onebnu.ui.schedule.ScheduleLayout
 import io.github.joyreverie.onebnu.ui.schedule.ScheduleUiState
+import io.github.joyreverie.onebnu.ui.schedule.ZoomHint
 import io.github.joyreverie.onebnu.ui.schedule.rememberMinuteClock
 import io.github.joyreverie.onebnu.ui.theme.OneBnuTheme
 import io.github.joyreverie.onebnu.ui.theme.ProvideScreenInfo
@@ -52,6 +54,7 @@ import io.github.joyreverie.onebnu.ui.glass.BnuScaffold
  * --ez plain true 隐藏顶栏的调试按钮，用来截 README 里的图；
  * --ez others true 打开「显示非本周课程」：示例里周一 5-6 / 9-10、周三 3-4 单双周、周四 1-2、周六 1-2 两门都排在别的周。
  * --ei week 9 打开时停在第 9 周；--ez detail true 顺手点开「机器学习」的详情（王明 1-8 周、李华 9-16 周）。
+ * --ez hint true 让缩放提示一直显示。
  * 只在 debug 包里。
  */
 class SchedulePreviewActivity : ComponentActivity() {
@@ -66,6 +69,7 @@ class SchedulePreviewActivity : ComponentActivity() {
         val plain = intent.getBooleanExtra("plain", false)
         val others = intent.getBooleanExtra("others", false)
         val startWeek = intent.getIntExtra("week", 2).coerceIn(1, 20)
+        val hint = intent.getBooleanExtra("hint", false)
         val openDetail = intent.getBooleanExtra("detail", false)
         val state = ScheduleUiState(
             loading = false,
@@ -120,7 +124,6 @@ class SchedulePreviewActivity : ComponentActivity() {
                         title = { Text("秋季学期 · 第 $week 周") },
                         actions = if (plain) null else {
                             {
-                                io.github.joyreverie.onebnu.ui.schedule.ZoomBadge(zoom)
                                 TextButton(onClick = {
                                     scope.launch { pager.animateScrollToPage(14, animationSpec = tween(280)) }
                                 }) { Text("跳 15 周") }
@@ -143,6 +146,7 @@ class SchedulePreviewActivity : ComponentActivity() {
                                 onEventClick = { editing = it },
                                 clock = clock,
                             )
+                            ZoomHint(hint, zoom, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
                             }
                         }
                     }

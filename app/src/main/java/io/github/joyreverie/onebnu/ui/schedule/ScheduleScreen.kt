@@ -115,7 +115,6 @@ import io.github.joyreverie.onebnu.ui.glass.BnuScaffold
 import io.github.joyreverie.onebnu.ui.glass.LocalChrome
 import io.github.joyreverie.onebnu.ui.glass.LocalGlass
 import io.github.joyreverie.onebnu.ui.glass.glassRim
-import io.github.joyreverie.onebnu.ui.theme.faintSurface
 import io.github.joyreverie.onebnu.ui.glass.glassTouch
 import io.github.joyreverie.onebnu.ui.glass.rememberWater
 import io.github.joyreverie.onebnu.ui.glass.water
@@ -138,12 +137,12 @@ fun ScheduleScreen(vm: ScheduleViewModel = viewModel()) {
     // 双指缩放：改的是行高（字号跟一半），松手时记住
     val settings = ServiceLocator.settings
     var zoom by remember { mutableFloatStateOf(ScheduleLayout.clampZoom(settings.scheduleZoom)) }
-    // 右上角灰色的「120%」：只在捏合时出现，松手一秒半后淡出，平时不占地方
+    // 屏幕下方的「120%」：只在捏合时出现，松手一秒多后淡出，平时不占地方
     var zoomHint by remember { mutableStateOf(false) }
     var zoomTick by remember { mutableIntStateOf(0) }
     LaunchedEffect(zoomTick) {
         if (zoomHint) {
-            delay(1500)
+            delay(1200)
             zoomHint = false
         }
     }
@@ -197,9 +196,6 @@ fun ScheduleScreen(vm: ScheduleViewModel = viewModel()) {
             )
         },
         actions = {
-            AnimatedVisibility(visible = zoomHint, enter = fadeIn(), exit = fadeOut()) {
-                ZoomBadge(zoom)
-            }
             IconButton(onClick = { adding = true }) {
                 Icon(Icons.Filled.Add, "添加日程")
             }
@@ -281,6 +277,7 @@ fun ScheduleScreen(vm: ScheduleViewModel = viewModel()) {
                     }
                 }
             }
+            ZoomHint(zoomHint, zoom, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalChrome.current.bottom + 4.dp))
         }
     }
 
@@ -484,7 +481,8 @@ private fun GridFrame(
                     .water(water, always = false)
                     .verticalScroll(scroll)
                     .pinchToZoom(onZoom, onZoomEnd)
-                    .padding(start = 2.dp, end = 2.dp, bottom = LocalChrome.current.bottom),
+                    .padding(start = 2.dp, end = 2.dp, bottom = LocalChrome.current.bottom)
+                    .daySky(rowHeight, gutter),
             ) {
                 PeriodGutter(
                     periodTimes = state.periodTimes,
@@ -621,10 +619,6 @@ internal fun DayColumns(
     val today = s.today.dayOfWeek.value
     val isCurrentWeek = s.isCurrentWeek
     val dates = s.weekDates
-    // 4% 的今日底色在深色主题下基本看不见，深色下加重一档
-    val todayTint = MaterialTheme.colorScheme.primary
-        .copy(alpha = if (LocalDarkTheme.current) 0.12f else 0.05f)
-
     Row(modifier) {
         for (day in 1..7) {
             val date = dates.getOrNull(day - 1)
@@ -667,12 +661,12 @@ internal fun DayColumns(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .then(if (isToday) Modifier.background(todayTint) else Modifier),
+                        .then(if (isToday) Modifier.todayLane(rowHeight) else Modifier),
                 ) {
                     var period = 1
                     groups.forEach { group ->
                         while (period < group.start) {
-                            EmptyCell(rowHeight)
+                            Spacer(Modifier.height(rowHeight))
                             period++
                         }
                         val blockHeight = rowHeight * group.span
@@ -681,7 +675,6 @@ internal fun DayColumns(
                             .filter { c -> c.any { it.pinned } }
                             .associate { c -> c.minOf { it.top } to MIN_CELL_HEIGHT }
                         Box(Modifier.height(blockHeight).fillMaxWidth()) {
-                            Column { repeat(group.span) { EmptyCell(rowHeight) } }
                             group.clusters.forEachIndexed { clusterIndex, items ->
                                 // 时间上重叠的一簇不并排挤成细条：分成互不重叠的几层，一次显示一层，底部的切换条点一下换下一层。
                                 // 一条长日程盖住几节互不重叠的课时只有两层：日程一层、那几节课一层。
@@ -711,7 +704,15 @@ internal fun DayColumns(
                                             .fillMaxWidth()
                                             .padding(top = cellTop)
                                             .height(cellHeight)
-                                            .padding(1.5.dp),
+                                            .padding(1.5.dp)
+                                            .then(
+                                                if (isToday && clock != null) {
+                                                    val top = rowHeight * (group.start - 1) + cellTop + 1.5.dp
+                                                    Modifier.washPast(clock, s.periodTimes, rowHeight, top, CELL_RADIUS)
+                                                } else {
+                                                    Modifier
+                                                },
+                                            ),
                                     ) {
                                         when (val p = item.payload) {
                                             is GridPayload.CourseSlot -> CourseCell(
@@ -760,11 +761,11 @@ internal fun DayColumns(
                         period = group.end + 1
                     }
                     while (period <= PERIODS) {
-                        EmptyCell(rowHeight)
+                        Spacer(Modifier.height(rowHeight))
                         period++
                     }
                 }
-                // 指针盖在整列之上：先画格子再画它，蒙版才压得住已经上过的课；它不接管触摸，格子照常可点
+                // 指针盖在整列之上；它不接管触摸，格子照常可点
                 if (isToday && clock != null) {
                     NowIndicator(clock, s.periodTimes, rowHeight, Modifier.matchParentSize())
                 }
@@ -827,35 +828,6 @@ internal fun ScheduleGrid(
             onClick = onClick,
             onEventClick = onEventClick,
             clock = clock,
-        )
-    }
-}
-
-/** 顶栏右侧的小灰字缩放比例，如「120%」。 */
-@Composable
-internal fun ZoomBadge(zoom: Float) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = RoundedCornerShape(50),
-        modifier = Modifier.padding(end = 4.dp),
-    ) {
-        Text(
-            "${(zoom * 100).roundToInt()}%",
-            Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun EmptyCell(rowHeight: Dp) {
-    Box(Modifier.height(rowHeight).fillMaxWidth().padding(1.5.dp)) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.faintSurface(0.35f)),
         )
     }
 }
@@ -1026,7 +998,8 @@ private fun CourseCell(
         shape = RoundedCornerShape(CELL_RADIUS),
         color = when {
             otherWeek -> fill.copy(alpha = OTHER_WEEK_FILL_ALPHA)
-            LocalGlass.current != null -> fill.copy(alpha = 0.78f)
+            // 底下是有颜色的天光，课程块要实一些，字才不受影响
+            LocalGlass.current != null -> fill.copy(alpha = 0.90f)
             else -> fill
         },
         border = if (conflicting) BorderStroke(1.5.dp, MaterialTheme.colorScheme.error) else null,

@@ -75,7 +75,7 @@ adb shell am start -n $P/.widget.AutoUpdatePreviewActivity --es version 1.0.0  #
 - 实时模糊与折射（`Modifier.liquidGlass`）只给浮在内容之上的少数控件用，列表里的卡片用半透明底加 `glassRim`，否则滚动会掉帧。
 - 凸起的按钮、筛选片用 `Modifier.glassKnob` 当底，和开关的滑块同一种质感；页面里的小按钮有现成的 `BnuCompactButton`、`BnuRoundButton`。
 - 自己画的可点元素加 `Modifier.glassTouch`，按下会鼓起、发亮，按着拖会拉长；它只旁听触摸，不影响点击，经典风格下没有效果。
-- 弹窗、菜单、底部弹层、日期选择用 `ui/components/Popups.kt` 里的 `BnuAlertDialog`、`BnuDropdownMenu`、`BnuBottomSheet`、`BnuDatePickerDialog`，不要直接用 Material 的；玻璃底板在 `ui/glass/GlassPanel.kt`，弹出时拍一张页面、模糊后垫在下面。
+- 弹窗、菜单、底部弹层、日期选择用 `ui/components/Popups.kt` 里的 `BnuAlertDialog`、`BnuPanelDialog`（内容自己排版）、`BnuDropdownMenu`、`BnuBottomSheet`、`BnuDatePickerDialog`，不要直接用 Material 的；玻璃底板在 `ui/glass/GlassPanel.kt`，弹出时拍一张页面、模糊后垫在下面。
 - 水面（`Modifier.water`）常开的只有考试日历那一小块；整屏的内容用 `always = false`，点一下才起涟漪，散尽后不再产生任何一帧。
 - 桌面小组件跑不了着色器，玻璃面板由 `widget/WidgetGlass.kt` 事先画成半透明的图。
 - 玻璃风格的 `colorScheme.surface` 是半透明的：浮在其他内容上的面用 `colorScheme.popup`，想再淡一档用 `faintSurface`，不要直接改它的 alpha。

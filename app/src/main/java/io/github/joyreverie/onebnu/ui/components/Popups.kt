@@ -6,9 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
@@ -16,17 +19,23 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import io.github.joyreverie.onebnu.ui.glass.LocalGlass
 import io.github.joyreverie.onebnu.ui.glass.glassPanel
 
@@ -64,6 +73,27 @@ fun BnuAlertDialog(
         containerColor = Color.Transparent,
         tonalElevation = 0.dp,
     )
+}
+
+/** 内容自己排版的弹窗（例如图片裁剪），底板与 [BnuAlertDialog] 一致。 */
+@Composable
+fun BnuPanelDialog(onDismissRequest: () -> Unit, maxWidth: Dp = 400.dp, content: @Composable () -> Unit) {
+    Dialog(onDismissRequest, DialogProperties(usePlatformDefaultWidth = false)) {
+        val frame = Modifier.padding(horizontal = 24.dp, vertical = 16.dp).widthIn(max = maxWidth).fillMaxWidth()
+        if (LocalGlass.current == null) {
+            Surface(
+                frame,
+                shape = AlertDialogDefaults.shape,
+                color = AlertDialogDefaults.containerColor,
+                tonalElevation = AlertDialogDefaults.TonalElevation,
+                content = content,
+            )
+        } else {
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                Box(frame.glassPanel(DIALOG_RADIUS)) { content() }
+            }
+        }
+    }
 }
 
 /** 外观参数只在经典风格下用，默认与 Material 的一致。 */
